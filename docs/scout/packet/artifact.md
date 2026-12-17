@@ -1,0 +1,40 @@
+Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: PENDING.
+
+# Artifact: ARL Scout
+
+The artifact is the working system in this repository: `src/arl/scout/` (code), `tests/scout/` (tests), `fixtures/scout/` (synthetic data) and the CLI `python -m arl.scout`. The exact fresh-clone route, the toolchain and the known warning are in the [README](../../../README.md) ("Run ARL Scout from a fresh clone"). The short version:
+
+```bash
+git clone https://github.com/rithika-sr/agentic-retrieval-lab.git
+cd agentic-retrieval-lab
+uv sync
+uv run pytest
+uv run python -m arl.scout --tier fixture --qid fx-q1
+```
+
+The last command reaches the interactive gate and waits for `approve`, `refuse` or `defer`. It needs no data download and no API key. The fixture tier is synthetic. Its `dense_search` is a hashing stand-in, labelled `dense-standin` in the output.
+
+## Where the agentic parts live
+| Part | Where | Shown in |
+|---|---|---|
+| Loop: observe, decide, act, record, stop, with a budget | `src/arl/scout/loop.py` (`run_scout`), `state.py`, `trace.py` | every run's `trace.jsonl` |
+| Tools and the permission policy enforced in code | `tools.py`, `toolspec.py`, `dispatcher.py` | [action-surface map](action-surface-map.md) |
+| Memory and state | `runs/<run_id>/state.json` (versioned ledger) | `test_t11_stale_version_is_rejected` |
+| Stop condition that is not the model | `verifier.py` (v1, v2) | contract section 8 |
+| Human gate bound to what the approver saw | `gate.py`, `cli.py` | [gates](gates.md) |
+| Untrusted-content check | `untrusted.py` | [pre-mortem](pre-mortem.md) |
+| Drift guard | `drift.py` | `tests/scout/test_scout_drift.py` |
+
+## What a run produces
+`runs/<run_id>/` (gitignored) holds:
+- `trace.jsonl`: one line per step, ending with the exit line
+- `state.json`
+- `approvals.jsonl`
+- `gate_trace.jsonl`
+- `brief.md`, only after an approval
+- `pending_proposal.json`, after a defer
+
+Committed copies of three such folders are in `evidence/scout/human-gate/` and `evidence/scout/recovery/`.
+
+## The demo recording
+**PENDING.** The course asks for a recording of five minutes or less, with its link, filename and SHA-256 (MP4 kept out of GitHub). It has not been made.

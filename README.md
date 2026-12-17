@@ -1,8 +1,200 @@
-# Agentic Retrieval Lab
+# Agentic Retrieval Lab: ARL Scout
 
-*Small-scale, open-data experiments on first-stage retrieval for agentic RAG — inspired by Perplexity's Q2D-Web paper (Schall et al., 2026).*
+Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: PENDING.
 
-> 🚧 Work in progress. Results below will be filled in only from files in `results/`.
+**ARL Scout** is a bounded research agent, built by Rithika Sankar Rajeswari as the INFO 7375 final project.
+
+Given a question, Scout:
+1. searches a passage corpus with three retrievers (BM25, dense, hybrid)
+2. rewrites its own query once when it misses
+3. collects evidence
+4. either proposes a short evidence brief or abstains
+
+A Verifier, not the model, decides when the evidence is sufficient. Scout writes nothing until a person approves the exact proposal they saw. The specification is [docs/scout/CONTRACT.md](docs/scout/CONTRACT.md). The ten-document packet is in [docs/scout/packet/](docs/scout/packet/).
+
+**Decision: Narrow.** Scout stays a human-reviewed retrieval prototype, and one-shot retrieval stays the comparison point for general search ([transfer-reflection](docs/scout/packet/transfer-reflection.md)).
+
+## What changed since the October pitch
+The October pitch was a retrieval study, and "agentic" meant agent-written queries. It said no agent loop would be built. The final project adds that loop: Scout. The October–November retrieval study stays below as the evidence base ([contract, section 1](docs/scout/CONTRACT.md)).
+
+## Language and toolchain
+Python 3.11 (3.11.18 used), managed with [uv](https://docs.astral.sh/uv/) (0.13.13 used). The versions locked in `uv.lock` and used for every run:
+
+| Package | Version |
+|---|---|
+| bm25s | 0.3.12 |
+| sentence-transformers | 6.1.0 |
+| faiss-cpu | 1.15.1 |
+| torch | 2.14.1 (`mps` on Apple Silicon, else `cpu`) |
+| ir_datasets | 0.6.3 |
+| pytest | 9.1.1 |
+| ruff | 0.16.10 |
+
+Developed on macOS (Apple Silicon).
+
+## Run ARL Scout from a fresh clone (fixture tier: no data, no API key)
+The fixture tier is 30 synthetic passages and 8 synthetic questions in `fixtures/scout/`. Its `dense_search` is a deterministic hashing stand-in, labelled `dense-standin`, so no model is downloaded. Scout makes no model calls.
+
+1. Install uv if you don't have it: https://docs.astral.sh/uv/getting-started/installation/
+2. Clone and install (Python 3.11 is fetched by uv if needed):
+   ```bash
+   git clone https://github.com/rithika-sr/agentic-retrieval-lab.git
+   ```
+   ```bash
+   cd agentic-retrieval-lab
+   ```
+   ```bash
+   uv sync
+   ```
+3. Run the tests (expect `331 passed, 4 skipped`; the 4 skipped need the optional mini tier):
+   ```bash
+   uv run pytest
+   ```
+4. Run one question and reach the interactive gate:
+   ```bash
+   uv run python -m arl.scout --tier fixture --qid fx-q1
+   ```
+   The trace prints, then `=== Scout proposal ===`, then `Decision [approve/refuse/defer]:`. Type `approve` to write `runs/<run_id>/brief.md`, or `refuse` or `defer` to write nothing.
+5. Try the planted-injection question (synthetic). The untrusted-content check quarantines `fx-p12`, and the proposal cites only `fx-p13`:
+   ```bash
+   uv run python -m arl.scout --tier fixture --qid fx-q6
+   ```
+6. Other options:
+   - `--policy v2` (Corroborating Scout)
+   - `--all` (every fixture question)
+   - `--gate auto-defer` (no prompt)
+   - `uv run python scripts/controlled_failure.py` (the controlled-failure run)
+
+Every run folder is under `runs/` (gitignored).
+
+## Optional: the mini tier (MS MARCO, downloads about 1.06 GB)
+The mini tier is built from MS MARCO passage dev/small through `ir_datasets`.
+
+**What it downloads and builds:**
+- the first build downloads `collectionandqueries.tar.gz`, 1,057,717,952 bytes, into `~/.ir_datasets/`
+- the build then streams 8.8M passages (about 4 minutes here) into `data/mini/` (4,009 passages, gitignored)
+- the first dense search downloads bge-small (about 134 MB) into the Hugging Face cache
+
+MS MARCO is for non-commercial research use ([data-boundary](docs/scout/packet/data-boundary.md)).
+
+```bash
+uv run python scripts/build_mini.py
+```
+```bash
+uv run python scripts/eval_mini.py --split dev --limit 10 --out-dir /tmp/scout_dev_check
+```
+Held-out and no-answer were run once and are locked: `eval_mini.py` refuses them without `--confirm-rerun --reason`, and any rerun is logged.
+
+## Tests and lint
+```bash
+uv run ruff format . && uv run ruff check . && uv run pytest
+```
+On 2026-12-17: 331 passed, 4 skipped; ruff clean. (The fresh-clone check at c2cfd89 showed 326 passed, before the 5 link-checker tests were added.)
+
+## What ran, and what did not
+**Ran (records in `evidence/scout/`):**
+- Fixture tier (synthetic):
+  - the tests
+  - the controlled failure (P1–P6), plus the post-audit path-containment check (PC)
+  - three gate runs by Rithika: fx-q1, fx-q6, and the fx-q6 recovery
+- Mini tier: v1 and v2 on dev (42 queries); held-out (18) and no-answer (8), each run once at f125edc
+- An independent read-only review by `claude -p`, its 12 findings verified, Rithika's verdicts, the fixes, and a dev regression check after the fixes
+
+Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met the success rule. Held-out hits were 12/18 for each against hybrid top-3 at 14/18; no-answer abstention was 3/8 and 4/8 against the 0.75 threshold.
+
+**Did not run:**
+- `ClaudePolicy`: Scout made zero Claude calls in every committed run.
+- The full 200k-subcorpus tier for Scout.
+- A held-out rerun after the audit fixes (locked; retrieval unchanged).
+- The stranger run ([STRANGER-RUN.md](STRANGER-RUN.md), planned 2026-12-19).
+- The demo recording.
+
+## Known warnings
+- `uv sync` in a fresh clone (and `uv build`) prints, while building the local `arl` package: ``warning: `build_system.requires = ["uv-build>=0.12.23,<0.13"]` does not contain the current uv version 0.13.13``. The pin in `pyproject.toml` predates uv 0.13. The build and install still succeed, exit 0 ([fresh-clone check](evidence/scout/packet/2026-12-17_fresh_clone_check.txt)). With a newer uv, the version in the message will differ.
+- `uv run pytest` reports a few warnings (6 in one run and 5 in another on 2026-12-17), all from `ranx` in `tests/test_metrics.py`: DeprecationWarnings for escape sequences in ranx's `report.py`, and a numba type-safety warning. These come from the earlier retrieval study's metric cross-check, not from Scout.
+
+## The packet
+1. [brief](docs/scout/packet/brief.md)
+2. [data-boundary](docs/scout/packet/data-boundary.md)
+3. [action-surface-map](docs/scout/packet/action-surface-map.md)
+4. [plan](docs/scout/packet/plan.md)
+5. [gates](docs/scout/packet/gates.md)
+6. [pre-mortem](docs/scout/packet/pre-mortem.md)
+7. [evidence](docs/scout/packet/evidence.md)
+8. [artifact](docs/scout/packet/artifact.md)
+9. [audit-note](docs/scout/packet/audit-note.md)
+10. [transfer-reflection](docs/scout/packet/transfer-reflection.md)
+
+Also: [STRANGER-RUN.md](STRANGER-RUN.md), [docs/SOURCES.md](docs/SOURCES.md) and [docs/FRICTIONAL.md](docs/FRICTIONAL.md).
+
+Link check:
+```bash
+uv run python tools/check_links.py
+```
+
+## Sign-off — ARL Scout final packet
+```text
+Checked:      - The gate on three fixture runs (fx-q1; fx-q6; the fx-q6 recovery): what each
+                brief cited, and in the recovery that fx-p12 was quarantined and that the
+                proposal cited only fx-p13. (Rithika, by hand at the terminal.)
+              - Each of the 12 audit findings, judged genuine or false positive. (Rithika,
+                on Claude Code's verification and reproductions: FINDINGS.md.)
+              - The success rule applied to held-out and no-answer: NOT MET for v1 and v2.
+                (Computed by scripts/success_rule.py with exact fractions, from the summaries.)
+              - That the audit fixes left retrieval unchanged: 0 differing per-query dev cells
+                for v1 and v2. (Rerun and compared by Claude Code: regression_check.txt.)
+              - Gate, dispatcher, Verifier, drift guard, scanner, budget and state behaviour:
+                tests/scout/ (written by Claude Code from the contract before implementation,
+                then extended after the audit): 331 passed, 4 skipped in the full suite.
+How:          by hand at the gate (Rithika); by tests written before the implementation
+              (f74856e, by Claude Code); by recomputation (success_rule.py); by a check that
+              fails differently (the PC marker-file listing of every changed file); with
+              Claude's help: Claude Code ran the evaluations, the reproductions and the
+              regression check, and drafted this packet.
+Not checked:  - Whether someone unfamiliar with the repo can follow this README from a fresh
+                clone and reach the interactive gate without help. (Rithika has not verified
+                this herself; the stranger run is pending.)
+              - Hostile snippets rendered in a real terminal (audit #6).
+              - Held-out and no-answer behaviour after the audit fixes (not rerun; locked).
+              - Any live model behaviour: ClaudePolicy was never run.
+              - Instructions the scanner's rules do not match (P5; audit #5 variants).
+              - Tamper resistance of approvals.jsonl against a local process (audit #2).
+              - Scout on the 200k subcorpus or the full 8.8M collection.
+              - Whether the three committed MS MARCO query strings fit the dataset terms.
+              - The demo recording (not made).
+Not claiming: that Scout is safe; that a brief is a verified answer (the Verifier checks
+              lexical support, and in v2 corroboration, not entailment); that v2 is better
+              than v1; that Scout beats one-shot retrieval; that results on the pooled
+              4,009-passage mini corpus hold on a larger corpus; that a clean review means
+              a sound packet.
+Cleared by:   gate decisions: Rithika (recorded approver "human"); success rule and the
+              Narrow decision: Rithika; the stranger run: Sreevarshan Sathiyamurthy (PENDING).
+Signed or withheld: WITHHELD, pending the stranger run and Rithika's review of the
+              submission materials.
+```
+In Rithika's words: "I'm comfortable recording Narrow as my project decision. I'll sign off on the final packet after I review the stranger-run notes and check the submission materials."
+
+## Driver's seat
+In Rithika's words: "The decision to approve a brief stays with me. In the first `fx-q6` run, one passage had the correct answer and the other contained a planted instruction. I approved the brief with both citations. That run changed what I look for at the gate. Before approving, I need to check what each citation contributes to the answer."
+
+**What Claude did:**
+- Claude (claude.ai) helped draft the contract.
+- Claude Code wrote the fixtures, tests, Scout v1 and v2, the evaluator and the audit fixes, ran the evaluations and checks, and drafted this packet.
+- A separate `claude -p` reviewed the code read-only.
+
+**What Rithika did:**
+- She set the success rule and thresholds, and wrote every prediction before its run.
+- She made every gate decision.
+- She judged every audit finding and chose what to fix and what to freeze.
+- She made the Narrow decision.
+
+The full table is in the [transfer-reflection](docs/scout/packet/transfer-reflection.md).
+
+---
+
+# Earlier work: the retrieval study (October–November 2026)
+
+*Small-scale, open-data experiments on first-stage retrieval for agentic RAG, inspired by Perplexity's Q2D-Web paper (Schall et al., 2026). The results below come only from files in `results/`.*
 
 ## The questions
 1. **Does BM25 still earn its seat in hybrid search?** BM25 + one embedding model vs two embedding models, fused the same way.

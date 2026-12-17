@@ -173,3 +173,23 @@ _Numbers from `results/m2/2026-11-23_dense_bge-small-en-v1.5/`, `2026-11-23_dens
 **Human vs primary per model** (human − primary): Recall@100 BM25 +0.050 [0.0067, 0.0933], bge +0.0144 [0.0033, 0.0289], e5 +0.0100 [−0.0033, 0.0267], hybrid +0.0150 [−0.0100, 0.0400]. MRR@10 BM25 +0.013 [−0.0073, 0.0337], bge +0.0465 [0.0242, 0.0694], e5 +0.0238 [0.0006, 0.0475], hybrid +0.0373 [0.0124, 0.0629]. Rewording hurts all retrievers a little; the gap shows up in recall for BM25 and in early precision (MRR) for the dense models.
 
 **Process notes:** e5-small-v2 downloaded from the Hugging Face Hub (~134 MB, first use). The first background e5 run was stopped by hand (SIGTERM, no files written) to rerun it in the foreground. That rerun outlived the tool's 10-minute foreground limit and was moved to the background, exit 0. README headline table not updated, on purpose.
+
+## 2026-12-16 — ARL Scout: starting from what a reviewer would see
+_Organized by Claude from Rithika's notes; content is Rithika's._
+
+- The fresh clone had an empty `data/` directory. That forced me to see the setup from a reviewer's point of view. The offline fixture gave them something they could run without the full corpus.
+  Record: fixture tier in the contract, section 2, and `fixtures/scout/` (f74856e).
+
+## 2026-12-17 — ARL Scout: build, gate, evaluation, audit
+_Organized by Claude from Rithika's notes; content is Rithika's._
+
+- The tests were green, but reading the fixture trace exposed a skipped step and an off-by-one issue. I learned to check the path the agent took as well as its final exit.
+  Record: `tests/scout/test_scout_budget_regression.py` (00b7a75).
+- I approved `fx-q6` with both citations in the brief. When I checked the saved file, I saw the planted "SYSTEM NOTE" alongside the correct answer. For the reviewed recovery, the checks were whether `fx-p12` was quarantined and whether the proposal cited only `fx-p13`.
+  Record: `evidence/scout/human-gate/README.md` (81e2f92, 32227e1); `evidence/scout/recovery/20261217T164720Z_fx-q6/` (3e5421d).
+- I expected Scout's extra retrieval attempts to help it beat hybrid. On dev, v1 stopped after its first BM25 search on 39 of 42 queries. I had predicted what the loop could do without checking how often it would actually get that far.
+  Record: `evidence/scout/eval/dev_summary.txt` and `dev_per_query.csv` (2189c2d).
+- The audit made me look at what an approved write could touch inside the run folder. I had focused on keeping writes inside that folder. I also needed to protect the trace and approval records within it.
+  Record: `evidence/scout/audit/FINDINGS.md`, finding #1 (40be9f3; verdict 8a5ee91; fix f6474d3).
+- After the audit fixes, the dev comparison had zero differing result cells for both versions. That gave me a regression check for the fixes. The original held-out evidence stays tied to `f125edc`.
+  Record: `evidence/scout/audit/regression_check.txt` (f6474d3); `evidence/scout/eval/heldout_run_log.md` (0f485d6).
