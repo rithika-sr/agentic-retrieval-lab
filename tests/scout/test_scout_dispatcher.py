@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import os
 import socket
 from datetime import UTC, datetime
@@ -20,6 +22,7 @@ from arl.scout import (
     Verdict,
     fingerprint,
 )
+from arl.scout.gate import record_approval
 
 RUN_ID = "r1"
 
@@ -130,10 +133,19 @@ def test_t2_non_approve_decision_is_denied_even_with_matching_fingerprint(
 
 
 def test_matching_approval_writes_brief_inside_run_dir(dispatcher: Dispatcher) -> None:
-    """Positive control for T2-T4: the gate is not simply 'deny everything'."""
-    proposal = make_proposal()
+    """Positive control for T2-T4: the gate is not simply 'deny everything'.
+
+    Edited 2026-12-17 after the audit (findings #2 and #4, approved by Rithika): the
+    approval must be recorded in the run's approvals.jsonl and the proposal must carry
+    the real sha256 of the run's trace.jsonl. The assertions are unchanged.
+    """
+    (dispatcher.run_dir / "trace.jsonl").write_text('{"step": 0}\n')
+    trace_sha = hashlib.sha256((dispatcher.run_dir / "trace.jsonl").read_bytes()).hexdigest()
+    proposal = dataclasses.replace(make_proposal(), trace_sha256=trace_sha)
     dispatcher.set_proposal(proposal)
-    args = {"run_id": RUN_ID, "approval": approve(proposal)}
+    approval = approve(proposal)
+    record_approval(dispatcher.run_dir, approval)
+    args = {"run_id": RUN_ID, "approval": approval}
     result = dispatcher.call("write_brief", args, step=1, decision="write")
     assert result.verdict is Verdict.ALLOWED
     path = Path(result.value)

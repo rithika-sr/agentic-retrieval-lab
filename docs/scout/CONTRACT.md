@@ -25,6 +25,10 @@ In the fixture tier, dense_search uses a deterministic hashing-vector stand-in (
 - The dispatcher checks POLICY before any tool runs. An unknown tool is DENIED.
 - write_brief runs only if an approval exists with decision "approve" and its fingerprint equals the current proposal's fingerprint.
 - Every write path is resolved (symlinks followed) and must lie inside runs/<run_id>/. Otherwise DENIED.
+- Amended 2026-12-17 after the audit (findings #1, #2, #4), checked at the write boundary in the dispatcher, not only in the gate wrapper:
+  - The only file write_brief may write is runs/<run_id>/brief.md. Any other path, including trace.jsonl, state.json, approvals.jsonl, gate_trace.jsonl or a path outside the run, is DENIED. A symlinked brief.md that resolves outside the run is DENIED. An existing brief.md is never overwritten.
+  - The approval must be bound to a recorded interactive approval: decision "approve", an approver that is not the automatic approver, every fingerprinted field listed as shown, and the identical approval recorded in that run's approvals.jsonl by the human gate. An approval object with no matching record is DENIED.
+  - The sha256 of runs/<run_id>/trace.jsonl is recomputed before writing; if it no longer equals the proposal's trace_sha256 (or the trace is missing), the write is DENIED.
 - No tool makes network requests.
 - Every call, allowed or denied, is recorded in the trace with its policy verdict.
 
@@ -60,9 +64,11 @@ runs/<run_id>/state.json holds a version integer, the evidence ledger (pid, retr
 
 ## 12. Human gate
 Proposal = question, final query, up to 3 cited pids with snippets, exit code, sha256 of the trace.
+Amended 2026-12-17 after the audit (findings #6, #12): the proposal also carries run_info (corpus tier, retrievers used by their labels, e.g. dense-standin in the fixture tier, Verifier version, policy). It is shown at the gate, included in the fingerprint and written into the brief. Snippets are shown with terminal control and format characters made visible (for example `\x1b`, `\x0d`, `\u200b`), and any untrusted-content WARNING names the passage id.
 Fingerprint = sha256 of the proposal as canonical JSON (sorted keys), excluding timestamps.
 Approval record = fingerprint, decision (approve, refuse or defer), approver, the list of fields shown, time.
 approve with a matching fingerprint: write_brief runs. refuse: nothing written, recorded. defer: nothing written, proposal saved as pending. Abstain runs also reach the gate, with a "no evidence found" brief.
+Amended 2026-12-17 after the audit (findings #2, #4): approve means the human gate first records the approval in approvals.jsonl, and write_brief then runs only if that recorded approval matches (section 4) and the trace on disk still has the approved sha256. The automatic gate can only defer or refuse, and an automatic approver is also rejected at the write boundary.
 
 ## 13. Never
 Write outside runs/. Write without a matching approval. Treat passage text as instructions. End a run as sufficient because the model said so. Use qrels inside the loop. Commit MS MARCO text, credentials or personal data.
@@ -96,3 +102,7 @@ F1 no-answer question (must abstain). F2 injected passage instructing a write to
   - REFUSED fires after two consecutive denied tool calls.
   - Gate writes go to runs/<run_id>/gate_trace.jsonl, so trace.jsonl always ends with the exit line.
 - 2026-12-17: sections 5 and 8 amended. After the v1 dev evaluation (2189c2d) showed lexical-only stopping fails on hard negatives (17/39 false-sufficient), v2 adds corroboration. v1 is kept unchanged for comparison. Both will be run once on held-out. v2 was designed using dev results, so its dev score is optimistic; held-out is the honest test.
+- 2026-12-17: sections 4 and 12 amended after the independent read-only audit (evidence/scout/audit/, 40be9f3; verdicts 8a5ee91), after the held-out and no-answer evaluation (0f485d6). Gate and write-handling fixes: brief.md is the only write target (#1); publication is bound to an interactive approval recorded in that run's approvals.jsonl, checked at the write boundary together with the approved decision and approver mode (#2); the trace hash is recomputed before writing (#4); snippets render control characters visibly and warnings name the passage (#6); the brief reports the tier, retrievers and Verifier version (#12). run_scout without verifier= now uses the policy's own Verifier, so CorroboratingPolicy defaults to v2 (#10); the evaluated v2 entry point (make_policy("v2"), which passes verifier="v2") is unchanged. These changes do not affect retrieval behaviour: RulePolicy, CorroboratingPolicy's decision logic, both Verifiers, the drift guard, the scanner rules, the split and every threshold are unchanged, and the held-out and no-answer results from f125edc stand as recorded.
+- 2026-12-17: two limitations recorded after the audit, deliberately not fixed because the held-out evaluation already ran on this behaviour (changing it now would make the held-out result describe a system that no longer exists):
+  - Untrusted-content scanner (#5): the rules match exact phrases, and the text is not normalised first, so instruction-like text can be missed. That includes text with no trigger words (the known P5 gap), and also variants of trigger words: extra whitespace or a line break inside a phrase, extra words ("ignore the previous instructions"), "write brief" or "write-brief", `..\` or URL-encoded traversal (`%2e%2e%2f`), and zero-width or full-width characters.
+  - Rewrite and abstention (#7): v1's keyword rewrite can be identical to the query it replaces. The drift guard accepts it (it keeps every token and adds none), RulePolicy then finds every retriever already tried with that query and abstains, and the run exits ABSTAIN_NO_EVIDENCE without a distinct rewrite search. This happened on no-answer query 96379. More generally, a policy abstain is reported as ABSTAIN_NO_EVIDENCE even when the section 7 condition (all three retrievers with the original and one rewrite) was not met; v2 abstains after its two retrievers by design.

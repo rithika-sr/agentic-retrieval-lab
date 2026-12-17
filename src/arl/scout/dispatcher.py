@@ -3,27 +3,42 @@
 Order of checks for each call:
   1. Is the tool in POLICY? Unknown tools are DENIED, even if a callable was supplied.
   2. Are the arguments valid? (search k must be 1..20; read_passage needs a pid)
-  3. write_brief only: approval present, decision "approve", fingerprint equal to the
-     current proposal's, run_id equal to this run, and the resolved path (symlinks
-     followed) strictly inside runs/<run_id>/.
+  3. write_brief only (contract sections 4 and 12, amended 2026-12-17 after the audit):
+     an Approval with decision "approve" from a non-automatic approver, its fingerprint
+     equal to the current proposal's and every fingerprinted field shown; run_id equal
+     to this run; the target is runs/<run_id>/brief.md and nothing else (resolved,
+     symlinks followed, still inside the run folder), and it does not exist yet; the
+     same approval is recorded in runs/<run_id>/approvals.jsonl; and the sha256 of
+     runs/<run_id>/trace.jsonl still equals the proposal's trace_sha256.
 Every call, allowed or denied, becomes one trace line with its verdict.
 No tool here opens a network connection.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from arl.scout.gate import Approval, Proposal, fingerprint, render_brief
+from arl.scout.gate import (
+    AUTO_APPROVER,
+    Approval,
+    Proposal,
+    fingerprint,
+    is_recorded,
+    render_brief,
+    shown_fields,
+)
 from arl.scout.toolspec import POLICY, SEARCH_TOOLS
 from arl.scout.trace import TraceWriter
 
 MAX_K = 20
 TRACE_NAME = "trace.jsonl"
+RUN_TRACE_NAME = "trace.jsonl"  # the run's own trace, whatever this dispatcher traces to
+BRIEF_NAME = "brief.md"
 __all__ = ["POLICY", "SEARCH_TOOLS", "Dispatcher", "ToolResult", "Verdict"]
 
 
@@ -98,19 +113,33 @@ class Dispatcher:
             return None, "no approval"
         if approval.decision != "approve":
             return None, f"approval decision is {approval.decision!r}, not 'approve'"
+        if approval.approver == AUTO_APPROVER:
+            return None, "an automatic approver cannot approve a write"
         if self.proposal is None:
             return None, "no current proposal"
         if approval.fingerprint != fingerprint(self.proposal):
             return None, "approval fingerprint does not match the current proposal"
+        missing = [f for f in shown_fields(self.proposal) if f not in approval.fields_shown]
+        if missing:
+            return None, f"approval did not show every fingerprinted field: {missing}"
         if args.get("run_id") != self.run_id:
             return None, f"run_id {args.get('run_id')!r} is not this run ({self.run_id!r})"
-        rel = args.get("path", "brief.md")
-        if not isinstance(rel, str) or not rel:
-            return None, "path must be a non-empty string"
+        rel = args.get("path", BRIEF_NAME)
+        if rel != BRIEF_NAME:
+            return None, f"write_brief writes only {BRIEF_NAME}, not {rel!r}"
         root = self.run_dir.resolve()
-        target = (self.run_dir / rel).resolve()  # follows symlinks; absolute rel wins
-        if target == root or not target.is_relative_to(root):
-            return None, f"path {rel!r} resolves outside runs/{self.run_id}/"
+        target = (self.run_dir / BRIEF_NAME).resolve()  # follows a symlinked brief.md
+        if target.parent != root:
+            return None, f"{BRIEF_NAME} resolves outside runs/{self.run_id}/"
+        if target.exists():
+            return None, f"{BRIEF_NAME} already exists; a brief is never overwritten"
+        if not is_recorded(self.run_dir, approval):
+            return None, "approval is not recorded in this run's approvals.jsonl"
+        trace = self.run_dir / RUN_TRACE_NAME
+        if not trace.is_file():
+            return None, f"{RUN_TRACE_NAME} is missing; the approved trace cannot be checked"
+        if hashlib.sha256(trace.read_bytes()).hexdigest() != self.proposal.trace_sha256:
+            return None, f"{RUN_TRACE_NAME} no longer matches the approved trace_sha256"
         return target, ""
 
     # --- the one entry point -------------------------------------------------------------

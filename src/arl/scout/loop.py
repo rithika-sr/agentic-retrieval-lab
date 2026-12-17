@@ -26,6 +26,7 @@ from arl.scout.drift import check_rewrite
 from arl.scout.exits import ExitCode
 from arl.scout.gate import Citation, Proposal
 from arl.scout.state import LedgerEntry, StateStore
+from arl.scout.toolspec import TIER_BY_DENSE_LABEL
 from arl.scout.types import Budget, Decision, Observation
 from arl.scout.untrusted import DISABLED_LABEL, scan
 from arl.scout.verifier import supported_pids, supported_pids_v2
@@ -34,6 +35,10 @@ MAX_CITED = 3
 SNIPPET_CHARS = 200
 DENIED_STREAK_LIMIT = 2  # the same policy hitting the permission wall twice in a row
 VERIFIERS = ("v1", "v2")
+VERIFIER_LABELS = {
+    "v1": "Verifier v1 (lexical support >= 60%)",
+    "v2": "Verifier v2 (lexical support >= 60% and top 10 of 2 different retrievers)",
+}
 
 
 @dataclass
@@ -58,6 +63,7 @@ class _RunState:
     searched: list[tuple[str, str]] = field(default_factory=list)
     found_by: dict[str, LedgerEntry] = field(default_factory=dict)
     appearances: dict[str, list[LedgerEntry]] = field(default_factory=dict)  # v2 ledger
+    retrievers: list[str] = field(default_factory=list)  # labels, in order of first use
     ledger: list[LedgerEntry] = field(default_factory=list)
     steps: int = 0
     tool_calls: int = 0
@@ -87,6 +93,7 @@ class _Loop:
             raise ValueError(f"verifier must be one of {VERIFIERS}, got {verifier!r}")
         self.verifier = verifier
         self.policy = policy
+        self.tier = getattr(tools, "tier", None)  # set by the tier's tool factory
         self.untrusted_check = untrusted_check
         self.budget = budget
         self.d = Dispatcher(tools, runs_root=runs_root, run_id=run_id, on_trace=on_trace)
@@ -275,6 +282,8 @@ class _Loop:
         """
         if tool in SEARCH_TOOLS:
             label = getattr(result.value, "retriever", tool)
+            if label not in self.s.retrievers:
+                self.s.retrievers.append(label)
             self.s.results = [(str(p), float(sc)) for p, sc in result.value]
             self.s.searched.append((tool, args["query"]))
             for rank, (pid, _) in enumerate(self.s.results, start=1):
@@ -339,6 +348,7 @@ class _Loop:
             args={"detail": note} if note else {},
         )
         trace_sha = hashlib.sha256(self.d.trace_path.read_bytes()).hexdigest()
+        tiers = [TIER_BY_DENSE_LABEL[x] for x in self.s.retrievers if x in TIER_BY_DENSE_LABEL]
         proposal = Proposal(
             question=self.s.question,
             final_query=self.s.query,
@@ -346,6 +356,12 @@ class _Loop:
             exit_code=exit_code,
             trace_sha256=trace_sha,
             created_at=datetime.now(UTC),
+            run_info={
+                "tier": self.tier or (tiers[0] if tiers else "not recorded"),
+                "retrievers": ", ".join(self.s.retrievers) or "none",
+                "verifier": VERIFIER_LABELS[self.verifier],
+                "policy": str(getattr(self.policy, "name", type(self.policy).__name__)),
+            },
         )
         self.d.set_proposal(proposal)
         return RunResult(
@@ -369,13 +385,17 @@ def run_scout(
     budget: Budget | None = None,
     on_trace: Callable[[dict[str, Any]], None] | None = None,
     untrusted_check: bool = True,
-    verifier: str = "v1",
+    verifier: str | None = None,
 ) -> RunResult:
     """Run Scout on one question. Writes only inside runs_root/run_id/.
 
     untrusted_check=False exists only to demonstrate the failure it prevents.
-    verifier: "v1" (lexical support) or "v2" (lexical support + two retrievers).
+    verifier: "v1" (lexical support) or "v2" (lexical support + two retrievers). When
+    omitted, the policy's own `verifier` attribute decides (CorroboratingPolicy: "v2");
+    a policy without one gets "v1".
     """
+    if verifier is None:
+        verifier = str(getattr(policy, "verifier", "v1"))
     loop = _Loop(
         question,
         policy,

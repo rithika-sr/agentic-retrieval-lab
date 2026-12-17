@@ -23,6 +23,7 @@ import numpy as np
 
 from arl.config import DEFAULT_CONFIG_PATH, PROJECT_ROOT, load_config
 from arl.fusion import rrf
+from arl.scout.toolspec import TIER_FIXTURE, TIER_MINI, ToolSet
 from arl.text import content_tokens
 
 FIXTURE_DIR = PROJECT_ROOT / "fixtures" / "scout"
@@ -120,12 +121,13 @@ def make_fixture_tools(
     def read_passage(pid: str) -> str:
         return passages[pid]
 
-    return {
+    tools = {
         "bm25_search": bm25.search,
         "dense_search": dense.search,
         "hybrid_search": hybrid_search,
         "read_passage": read_passage,
     }
+    return ToolSet(tools, TIER_FIXTURE)
 
 
 MINI_DENSE_MODEL = "BAAI/bge-small-en-v1.5"
@@ -208,4 +210,4 @@ def make_mini_tools(
         "hybrid_search": hybrid_search,
         "read_passage": read_passage,
     }
-    return tools, dense.device
+    return ToolSet(tools, TIER_MINI), dense.device

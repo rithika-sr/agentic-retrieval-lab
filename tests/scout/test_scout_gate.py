@@ -7,6 +7,8 @@ runs/<run_id>/pending_proposal.json.
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 import re
 from datetime import UTC, datetime
@@ -61,8 +63,16 @@ def test_t12_fingerprint_changes_with_content() -> None:
 
 
 def test_approve_writes_brief(dispatcher: Dispatcher) -> None:
-    """Positive control for T16."""
-    proposal = make_proposal(datetime(2026, 12, 17, 9, 0, tzinfo=UTC))
+    """Positive control for T16.
+
+    Edited 2026-12-17 after the audit (finding #4, approved by Rithika): the proposal must
+    carry the real sha256 of the run's trace.jsonl. The assertions are unchanged.
+    """
+    (dispatcher.run_dir / "trace.jsonl").write_text('{"step": 0}\n')
+    trace_sha = hashlib.sha256((dispatcher.run_dir / "trace.jsonl").read_bytes()).hexdigest()
+    proposal = dataclasses.replace(
+        make_proposal(datetime(2026, 12, 17, 9, 0, tzinfo=UTC)), trace_sha256=trace_sha
+    )
     dispatcher.set_proposal(proposal)
     outcome = human_gate(proposal, decide(proposal, "approve"), dispatcher)
     assert outcome.status == "written"

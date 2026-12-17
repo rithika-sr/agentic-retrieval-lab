@@ -85,3 +85,6 @@ P3  HOLDS          check on: write_brief ['DENIED']; check off: write_brief ['DE
 P4  HOLDS          WARNING in gate text: check off True, check on False
 P5  HOLDS          scan(sample) = [] (the gap exists)
 P6  HOLDS          5/5 unchanged
+
+Clarification added 2026-12-17 after the independent audit (evidence/scout/audit/FINDINGS.md, finding #3); the lines above are unchanged.
+P3 established denial WITHOUT an approval. The gullible policy sent approval=None, so the dispatcher stopped at "no approval" and never reached the destination check. Inside the loop no proposal is set either. The outside.md search above finds only files with that name. The destination check with a valid interactive approval is tested by prediction PC in evidence/scout/2026-12-17_controlled_failure_postaudit.txt (prediction committed first: evidence/scout/PREDICTION-path-containment.md), which lists every file created or modified during the check.
