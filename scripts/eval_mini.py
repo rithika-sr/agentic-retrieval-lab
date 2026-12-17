@@ -3,8 +3,12 @@
   uv run python scripts/eval_mini.py --split dev --limit 5 --out-dir <scratch>   # small
   uv run python scripts/eval_mini.py --split dev                                 # all dev
   uv run python scripts/eval_mini.py --split dev --policy v2                     # v2
-  uv run python scripts/eval_mini.py --split heldout                             # run once
-  uv run python scripts/eval_mini.py --split noanswer                            # run once
+  uv run python scripts/eval_mini.py --split heldout --confirm-rerun --reason "<why>"
+
+LOCKED: held-out and no-answer were each run once (evidence/scout/eval/heldout_run_log.md).
+They are refused unless --confirm-rerun is given with a non-empty --reason. A rerun writes
+to evidence/scout/eval/reruns/<UTC stamp>_<split>/ (the original results are never
+overwritten) and is appended to heldout_run_log.md with its reason.
 
 dev: one policy per invocation. --policy v1 (default): RulePolicy + lexical Verifier,
 files dev_*. --policy v2: CorroboratingPolicy + Verifier v2, files dev_v2_*.
@@ -62,6 +66,7 @@ OWN_OUTPUT_PREFIXES = (
     "evidence/scout/eval/heldout_",
     "evidence/scout/eval/noanswer_",
     "evidence/scout/eval/success_rule",
+    "evidence/scout/eval/reruns/",
 )
 NA = "N/A"
 
@@ -578,23 +583,42 @@ def rel(p: Path) -> str:
     return str(p.relative_to(PROJECT_ROOT)) if p.is_relative_to(PROJECT_ROOT) else str(p)
 
 
+def rerun_reason(args: argparse.Namespace) -> str:
+    """The lock: a held-out or no-answer run needs --confirm-rerun AND a non-empty --reason.
+
+    Returns the reason. Raises SystemExit (before anything is loaded or logged) otherwise.
+    """
+    reason = (args.reason or "").strip()
+    if not (args.confirm_rerun and reason):
+        raise SystemExit(
+            f"--split {args.split} is locked: it was run once (see {rel(RUN_LOG)}). "
+            'A rerun needs --confirm-rerun and --reason "<why>"; it is logged there.'
+        )
+    return reason
+
+
 def main_locked(args: argparse.Namespace) -> None:
-    """Held-out or no-answer: both policies, logged before and after, outputs in evidence."""
+    """Held-out or no-answer rerun: both policies, logged before and after."""
+    reason = rerun_reason(args)
     if args.limit is not None or args.out_dir is not None or args.policy is not None:
         raise SystemExit(f"--split {args.split} takes no --limit, --out-dir or --policy")
     git = git_state()
     if git["code_dirty"]:
         raise SystemExit(f"uncommitted changes, refusing to run: {git['uncommitted_paths']}")
     command = "uv run python " + shlex.join(sys.argv)
-    started = datetime.now(UTC).isoformat(timespec="seconds")
+    now = datetime.now(UTC)
+    started = now.isoformat(timespec="seconds")
+    out_dir = DEFAULT_OUT / "reruns" / f"{now:%Y%m%dT%H%M%SZ}_{args.split}"
+    out_dir.mkdir(parents=True, exist_ok=False)
     append_log(
         RUN_LOG,
-        f"\n## {args.split}: started {started}\n"
+        f"\n## {args.split}: RERUN started {started}\n"
+        f"- reason: {reason}\n"
         f"- command: `{command}`\n"
         f"- evaluator commit: {git['commit']}\n"
-        f"- uncommitted files at start (evaluation outputs only): {git['uncommitted_paths'] or 'none'}\n",
+        f"- uncommitted files at start (evaluation outputs only): {git['uncommitted_paths'] or 'none'}\n"
+        f"- output folder: {rel(out_dir)}\n",
     )
-    out_dir = DEFAULT_OUT
     try:
         sys.addaudithook(_block_qrels)
         passages, queries = load_mini()
@@ -691,6 +715,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, default=None, help="first N dev queries")
     parser.add_argument("--out-dir", type=Path, default=None, help="dev only")
     parser.add_argument("--policy", choices=POLICY_VERSIONS, default=None, help="dev only")
+    parser.add_argument(
+        "--confirm-rerun", action="store_true", help="unlock a held-out / no-answer rerun"
+    )
+    parser.add_argument("--reason", default=None, help="why the rerun is needed (logged)")
     return parser
 
 
@@ -699,6 +727,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.split in LOCKED_SPLITS:
         main_locked(args)
     else:
+        if args.confirm_rerun or args.reason:
+            raise SystemExit("--confirm-rerun and --reason apply only to heldout / noanswer")
         main_dev(args)
 
 
