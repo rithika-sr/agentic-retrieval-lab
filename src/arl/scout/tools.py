@@ -6,7 +6,7 @@ Fixture tier:
                  token is hashed into a 512-d signed vector; cosine similarity. Every result
                  list carries retriever = "dense-standin".
   hybrid_search  RRF (k=60) of the two top-20 lists
-Mini tier: bge-small (loaded lazily); not built in this step.
+Mini tier: bge-small (BAAI/bge-small-en-v1.5), loaded only when make_mini_tools is called.
 """
 
 from __future__ import annotations
@@ -128,8 +128,84 @@ def make_fixture_tools(
     }
 
 
-def make_mini_tools(*_: Any, **__: Any) -> dict[str, Callable[..., Any]]:
-    """Mini tier (bge-small over the MS MARCO mini corpus): not built yet."""
-    raise NotImplementedError(
-        "the mini tier is not built yet: scripts/build_mini.py comes in a later milestone"
+MINI_DENSE_MODEL = "BAAI/bge-small-en-v1.5"
+MINI_DENSE_LABEL = "bge-small"
+MINI_EMBEDDINGS_DIR = PROJECT_ROOT / "data" / "cache" / "scout_mini_embeddings"
+
+
+class BgeSmallIndex:
+    """bge-small over the mini corpus: exact inner-product search with faiss.
+
+    Passage embeddings are cached under data/cache/ (fingerprinted on the model, sequence
+    length and the exact pid list, so a different corpus never reuses them).
+    """
+
+    def __init__(self, passages: dict[str, str], config: dict[str, Any], log=print) -> None:
+        from arl.retrievers import dense
+
+        dcfg = config["retrievers"]["dense"]
+        self.device = dense.pick_device(dcfg.get("device", "auto"))
+        self.max_seq_length = int(dcfg["max_seq_length"])
+        self.batch_size = int(dcfg["batch_size"])
+        self.query_prefix = dense.prefixes(MINI_DENSE_MODEL)[0]
+        self.pids = list(passages)
+        self.model = dense.load_model(MINI_DENSE_MODEL, self.device, self.max_seq_length)
+        log(f"dense_search: {MINI_DENSE_MODEL} on device={self.device}")
+        self.matrix = dense.corpus_embeddings(
+            self.model,
+            MINI_DENSE_MODEL,
+            self.pids,
+            [passages[p] for p in self.pids],
+            self.max_seq_length,
+            self.batch_size,
+            cache_dir=MINI_EMBEDDINGS_DIR,
+            log=log,
+        )
+
+    def search(self, query: str, k: int) -> Hits:
+        import faiss
+
+        from arl.retrievers import dense
+
+        q = dense.encode(self.model, [query], self.query_prefix, batch_size=1)
+        faiss.omp_set_num_threads(1)  # libomp clash with torch on macOS (seen 2026-11-23)
+        positions, scores = dense.search(self.matrix, q, k)
+        hits = [
+            (self.pids[int(p)], round(float(s), 6))
+            for p, s in zip(positions[0], scores[0], strict=True)
+            if p >= 0
+        ]
+        return Hits(hits, MINI_DENSE_LABEL)
+
+
+def make_mini_tools(
+    passages: dict[str, str], config_path: Path = DEFAULT_CONFIG_PATH, log=print
+) -> tuple[dict[str, Callable[..., Any]], str]:
+    """(the four read tools for the mini tier, device used for bge-small).
+
+    Tools: BM25, bge-small, RRF hybrid of the two, read_passage.
+    """
+    config = load_config(config_path)
+    bm25 = Bm25Index(
+        passages,
+        k1=float(config["retrievers"]["bm25"]["k1"]),
+        b=float(config["retrievers"]["bm25"]["b"]),
     )
+    dense = BgeSmallIndex(passages, config, log=log)
+    rrf_k = int(config["fusion"]["rrf_k"])
+
+    def hybrid_search(query: str, k: int) -> Hits:
+        a = [pid for pid, _ in bm25.search(query, FUSION_DEPTH)]
+        b = [pid for pid, _ in dense.search(query, FUSION_DEPTH)]
+        return Hits(rrf([a, b], k=rrf_k, top_n=k), f"hybrid(bm25+{MINI_DENSE_LABEL})")
+
+    def read_passage(pid: str) -> str:
+        return passages[pid]
+
+    tools = {
+        "bm25_search": bm25.search,
+        "dense_search": dense.search,
+        "hybrid_search": hybrid_search,
+        "read_passage": read_passage,
+    }
+    return tools, dense.device

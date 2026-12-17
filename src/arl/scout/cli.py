@@ -4,6 +4,9 @@
       one question; prints each step live, then the gate asks you in the terminal
   uv run python -m arl.scout --tier fixture --all --gate auto-defer
       every fixture question with the automatic gate (defer or refuse only) and a summary
+  uv run python -m arl.scout --tier mini --qid <dev qid>
+      one mini-tier DEV question (MS MARCO, bge-small). Held-out and no-answer qids are
+      refused here: they are run once, by the evaluation script.
 
 Runs are written to runs/<run_id>/ (gitignored). Nothing is written anywhere else.
 """
@@ -20,8 +23,15 @@ from arl.config import PROJECT_ROOT
 from arl.scout.dispatcher import Dispatcher
 from arl.scout.gate import ask_human, auto_decide, human_gate, render_proposal
 from arl.scout.loop import RunResult, run_scout
+from arl.scout.mini import load_mini, make_split
 from arl.scout.policies import RulePolicy
-from arl.scout.tools import STANDIN_LABEL, load_fixture, make_fixture_tools, make_mini_tools
+from arl.scout.tools import (
+    MINI_DENSE_LABEL,
+    STANDIN_LABEL,
+    load_fixture,
+    make_fixture_tools,
+    make_mini_tools,
+)
 from arl.scout.untrusted import DISABLED_LABEL
 
 DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs"
@@ -98,12 +108,14 @@ def run_one(
     live: bool,
     print_fn: Callable[[str], None] = print,
     untrusted_check: bool = True,
+    dense_label: str = f"{STANDIN_LABEL} (no model)",
 ) -> RunResult:
-    """Run RulePolicy on one fixture question, optionally printing steps as they happen."""
+    """Run RulePolicy on one question, optionally printing steps as they happen."""
     run_id = new_run_id(runs_root, row["qid"])
     if live:
-        print_fn(f"\n=== {row['qid']} ({row['case']}): {row['question']}")
-        print_fn(f"run dir: runs/{run_id}  | dense_search = {STANDIN_LABEL} (no model)")
+        kind = row.get("case") or row.get("group", "")
+        print_fn(f"\n=== {row['qid']} ({kind}): {row['question']}")
+        print_fn(f"run dir: runs/{run_id}  | dense_search = {dense_label}")
     return run_scout(
         row["question"],
         policy=RulePolicy(),
@@ -170,10 +182,11 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     check = not args.no_untrusted_check
 
-    if args.tier == "mini":
-        make_mini_tools()  # raises: not built yet
     runs_root = args.runs_root
     runs_root.mkdir(parents=True, exist_ok=True)
+    if args.tier == "mini":
+        run_mini_dev(args.qid, args.all, runs_root, args.gate, check)
+        return
     print("ARL Scout | tier: fixture (synthetic) | policy: RulePolicy (no LLM calls)")
     print(f"dense_search is a hashing-vector stand-in ({STANDIN_LABEL}), not bge-small")
     print("untrusted-content check: ON" if check else f"*** {DISABLED_LABEL} ***")
@@ -193,3 +206,27 @@ def main(argv: list[str] | None = None) -> None:
         f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
     )
     gate_run(result, tools, runs_root, args.gate)
+
+
+def run_mini_dev(qid: str | None, all_: bool, runs_root: Path, gate: str, check: bool) -> None:
+    """One mini-tier dev question, live. Refuses held-out and no-answer qids."""
+    if all_:
+        raise SystemExit("--tier mini --all is refused; use scripts/eval_mini.py --split dev")
+    passages, queries = load_mini()
+    split = make_split([q["qid"] for q in queries])
+    if qid in split["heldout"] or qid in split["no_answer"]:
+        raise SystemExit(f"{qid} is held-out or no-answer; it is not run from the CLI")
+    if qid not in split["dev"]:
+        raise SystemExit(f"unknown mini qid {qid!r}; dev qids: {split['dev']}")
+    row = next(q for q in queries if q["qid"] == qid)
+    tools, device = make_mini_tools(passages)
+    print(f"ARL Scout | tier: mini (MS MARCO dev/small) | policy: RulePolicy | device={device}")
+    print("untrusted-content check: ON" if check else f"*** {DISABLED_LABEL} ***")
+    result = run_one(
+        row, tools, runs_root, live=True, untrusted_check=check, dense_label=MINI_DENSE_LABEL
+    )
+    print(
+        f"exit: {result.exit_code.name} after {result.steps} steps, "
+        f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
+    )
+    gate_run(result, tools, runs_root, gate)
