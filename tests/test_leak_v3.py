@@ -66,12 +66,13 @@ def test_content_tokens_drop_stopwords_punctuation_and_letters() -> None:
 
 
 def test_leak_tokens_ignore_answer_words_already_in_question() -> None:
-    question = "what county is grottoes virginia in"
+    # Synthetic stand-in for MS MARCO query 1085533 (query text is not committed).
+    question = "what county is fixtureville virginia in"
     answer = "Rockingham County"
     assert leak_tokens(question, answer, "rockingham county virginia towns cities") == [
         "rockingham"
     ]
-    assert leak_tokens(question, answer, "grottoes virginia county location") == []
+    assert leak_tokens(question, answer, "fixtureville virginia county location") == []
 
 
 def test_plural_in_query_matches_singular_answer() -> None:

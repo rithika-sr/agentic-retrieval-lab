@@ -163,27 +163,29 @@ def test_jaccard() -> None:
 
 
 def test_near_duplicate_flags_supports_only() -> None:
+    # Synthetic stand-in for MS MARCO query 1088164 (query text is not committed).
     rewrite = Rewrite.model_validate(
         {
-            "primary": "warwick weather forecast today",
+            "primary": "fixtureville weather forecast today",
             "support": [
-                "warwick weather forecast for today",  # 4/5 = 0.8 vs primary -> near-dup
-                "warwick rhode island climate averages",
-                "rhode island warwick climate averages",  # same words, reordered -> near-dup
+                "fixtureville weather forecast for today",  # 4/5 = 0.8 vs primary -> near-dup
+                "fixtureville rhode island climate averages",
+                "rhode island fixtureville climate averages",  # same words, reordered -> near-dup
             ],
         }
     )
-    rows = rewrite_records("9", "weather in warwick", rewrite)
+    rows = rewrite_records("9", "weather in fixtureville", rewrite)
     assert [r["duplicate_of"] for r in rows] == [None, None, None, None]
     assert [r["near_dup_of"] for r in rows] == [None, "primary", None, "support"]
 
 
 def test_exact_duplicate_is_not_also_near_duplicate() -> None:
+    # Synthetic stand-in for MS MARCO query 1088164 (query text is not committed).
     rewrite = Rewrite.model_validate(
         {
-            "primary": "weather in warwick today",
-            "support": ["weather in warwick today", "x y z", "p q r"],
+            "primary": "weather in fixtureville today",
+            "support": ["weather in fixtureville today", "x y z", "p q r"],
         }
     )
-    s1 = rewrite_records("9", "weather in warwick", rewrite)[1]
+    s1 = rewrite_records("9", "weather in fixtureville", rewrite)[1]
     assert s1["duplicate_of"] == "primary" and s1["near_dup_of"] is None

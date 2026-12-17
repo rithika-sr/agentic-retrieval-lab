@@ -16,11 +16,8 @@ The quoted passages are Rithika's words. Everything else connects them to the ev
 - **Why not Ship.** Hit rate is below every one-shot baseline on held-out: BM25 14, dense 15, hybrid 14 (out of 18). The samples are small (Wilson widths 0.33–0.57), so nothing supports expanding its role ([evidence](evidence.md), 2c).
 - **The condition for revisiting:** Scout meets the contract section 14 thresholds on a larger held-out set.
 
-**Not yet recorded (for Rithika to add if she wants them):**
-- the rejected alternatives (Ship, Defer, Stop), each with a reason
-- who may revisit the decision, and when
-
-The chapter's decision form asks for these. Her notes do not give them.
+**Rejected options, who may revisit, and when (Rithika's words):**
+> "Rejected options: Ship, because both versions failed two of the three conditions I set before held-out. Defer, because the control side (permissions, quarantine, the gate) is tested and usable now under human review. Stop, because the safety mechanisms work and the evidence-quality gap has a clear next step. Who may revisit: me, Rithika. Review: before Scout is used beyond the fixture and mini tiers, and only after it is evaluated on a new, larger held-out set."
 
 ## What I will hand to an agent more readily
 > "I'd hand off repetitive regression checks to an agent more readily. After the audit fixes, Claude Code reran both dev evaluations and compared the per-query results with the committed evidence."

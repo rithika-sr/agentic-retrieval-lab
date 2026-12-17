@@ -61,7 +61,7 @@ For each gap: would a better prompt, a second run, a differently built reviewer 
 **Contingent misses (another review or more evidence could close them):**
 - The reviewer could not run anything (no Bash). Every runtime claim it made needed a separate reproduction. Claude Code did that for findings 1, 2, 5 and 10.
 - Terminal rendering of hostile snippets (#6) was not tried in a real terminal by anyone.
-- Its prompt named four areas. It did not ask about data terms or privacy, so the committed MS MARCO query strings ([data-boundary](data-boundary.md), open item 1) were not reviewed. A prompt that asked would likely have reached them.
+- Its prompt named four areas. It did not ask about data terms or privacy, so the committed MS MARCO query strings ([data-boundary](data-boundary.md), decision 1; found later, while drafting the packet) were not reviewed. A prompt that asked would likely have reached them.
 - The exclusion of `evidence/scout/audit/` was by instruction only. Whether the reviewer read it cannot be shown from its output.
 
 **Gaps this kind of reviewer could not reach (they need the person who was there, or another person):**

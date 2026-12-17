@@ -11,7 +11,8 @@ It fails (exit 1) when:
   (a list of phrases must all be present; for a directory target, each phrase is a
   file name that must exist in it);
 - a commit hash written in a packet document is not listed in the manifest, or a listed
-  commit does not exist or its subject lacks the expected text.
+  commit does not exist or its subject lacks the expected text. In a copy with no .git
+  of its own (an export), the commit lookups are skipped and reported as skipped.
 
 Web links (http, https) are counted and reported, but not opened.
 
@@ -104,6 +105,9 @@ def check_commits(manifest: dict) -> tuple[list[str], int]:
             if h not in commits:
                 lines.append(f"FAIL  {doc_rel}: commit {h} not in the manifest")
                 bad += 1
+    if not (ROOT / ".git").exists():
+        lines.append("SKIP  commit lookups: this copy has no git history of its own")
+        return lines, bad
     for h, expected in commits.items():
         r = subprocess.run(
             ["git", "log", "-1", "--format=%s", h],

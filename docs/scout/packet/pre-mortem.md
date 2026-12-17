@@ -41,5 +41,5 @@ The owner of every row is Rithika.
 | Stale approval (F6) | fingerprint; trace sha256 recheck | DENIED | No CLI path approves a pending proposal later, so the mismatch is exercised only by unit tests (audit #4). |
 | Stale state | versioned `state.json` | stale version rejected (`test_t11_stale_version_is_rejected`) | — |
 | Duplicate action | `brief.md` is never overwritten | a second write is DENIED | — |
-| Privacy exposure | data boundary; `.gitignore`; the committed-text check run while drafting this packet | MS MARCO text and personal data are never committed | Three short MS MARCO query strings are committed ([data-boundary](data-boundary.md), open item 1). |
+| Privacy exposure | data boundary; `.gitignore`; the committed-text check run while drafting this packet | MS MARCO text and personal data are never committed | Five short MS MARCO query strings had been committed. They were replaced with query ids in current files, but git history still contains them ([data-boundary](data-boundary.md), decision 1). |
 | Human approves bad evidence | the gate shows every citation | Rithika's changed practice: check what each citation contributes before approving | It happened once (fx-q6, run 2). No mechanism stops it. |

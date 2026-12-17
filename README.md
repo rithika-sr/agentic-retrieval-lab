@@ -132,6 +132,10 @@ Link check:
 uv run python tools/check_links.py
 ```
 
+## Submission
+- Canvas file: `SankarRajeswari_Rithika_INFO7375_FinalProject.zip` (not yet made)
+- GitHub folder in the course repository: `fall-2026/rithika-s/final-project/` (draft export, not yet committed)
+
 ## Sign-off — ARL Scout final packet
 ```text
 Checked:      - The gate on three fixture runs (fx-q1; fx-q6; the fx-q6 recovery): what each
@@ -160,7 +164,9 @@ Not checked:  - Whether someone unfamiliar with the repo can follow this README 
               - Instructions the scanner's rules do not match (P5; audit #5 variants).
               - Tamper resistance of approvals.jsonl against a local process (audit #2).
               - Scout on the 200k subcorpus or the full 8.8M collection.
-              - Whether the three committed MS MARCO query strings fit the dataset terms.
+              - Whether MS MARCO query strings remain anywhere outside the checks run: the
+                check covered queries of 15+ characters in tracked files, and git history
+                still holds the five replaced strings.
               - The demo recording (not made).
 Not claiming: that Scout is safe; that a brief is a verified answer (the Verifier checks
               lexical support, and in v2 corroboration, not entailment); that v2 is better

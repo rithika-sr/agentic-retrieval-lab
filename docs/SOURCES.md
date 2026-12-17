@@ -46,7 +46,7 @@ _Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed 
 ### What Claude contributed
 - **Claude (claude.ai chat):**
   - helped draft the contract
-  - helped plan the milestones and wrote the prompts Rithika gave to Claude Code (see `docs/PROJECT_BRIEF.md`, section 0)
+  - helped plan the milestones and wrote the prompts Rithika gave to Claude Code (section 0 of the project brief, `docs/PROJECT_BRIEF.md`, which is kept in the agentic-retrieval-lab repository and left out of the course export)
 - **Claude Code** (CLI and desktop, the model as displayed in each session):
   - wrote the synthetic fixtures and the failing tests from the contract, before implementation (f74856e)
   - implemented Scout v1, v2, the mini-tier builder, the evaluator, the controlled-failure script and the post-audit fixes

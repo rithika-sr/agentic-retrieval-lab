@@ -65,7 +65,7 @@ _Numbers from `results/foundation/2026-10-08_rewrites_300/` (summary JSONs + run
 
 **Rewrites (checkpoint 3)**
 - Prompt tightened after hand review of 20 (distinct angles; related entity must not be the answer; invented Titanic counter-example, checked absent from our 300). **Leakage did not drop** on the 20 (manual count 4 → 5); the model reuses answers it knows despite the instruction. Angle diversity improved; primaries identical to the human query rose 3 → 5, and some replies had 4 supports.
-- Full 300: 300/300 rewritten, 0 failures, 1,200 agent queries; 293 calls, $0.2244 (`rewrite_run.log`). 15 queries needed the one retry: 11 returned 4 supports, 4 returned **clarifying questions instead of JSON** for truncated/odd MS MARCO queries (e.g. "what are the road c", "unspecific synonym"). Rewrites for truncated queries are the model's guesses.
+- Full 300: 300/300 rewritten, 0 failures, 1,200 agent queries; 293 calls, $0.2244 (`rewrite_run.log`). 15 queries needed the one retry: 11 returned 4 supports, 4 returned **clarifying questions instead of JSON** for truncated/odd MS MARCO queries (e.g. query 1086860 and query 1089156; query text replaced by ids on 2026-12-17). Rewrites for truncated queries are the model's guesses.
 - 54/300 primaries are identical to the human query (kept, flagged, as decided). 0 exact or near-duplicate (Jaccard ≥ 0.8) supports.
 - Mean words: human 5.96, primary 6.91, support 6.36.
 - **The retry must be a different prompt**: at temperature 0 with a cache, resending the same request returns the same bad reply. The retry appends the validation error.

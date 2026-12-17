@@ -19,7 +19,7 @@ Labels: **public**, **synthetic**, **internal** (made by this project, not perso
 | Copies of fixture gate runs: `evidence/scout/human-gate/`, `evidence/scout/recovery/` | synthetic data, with internal records of Rithika's gate decisions (approver recorded as `"human"`, not a name) | Copies of `runs/` folders, `$HOME` redacted | repo | yes |
 | Evaluation evidence (`evidence/scout/eval/`): qids, pids, exit codes, metrics | internal; MS MARCO ids only | Written by `scripts/eval_mini.py` | repo | yes |
 | Reviewer output `evidence/scout/audit/reviewer_output_2026-12-17.txt` | internal (model output from `claude -p`, as received) | Anthropic's terms for Claude Code | repo | yes |
-| `docs/PROJECT_BRIEF.md` | **personal** | Rithika's own name, degree, TA role, job search and internship | repo (already public on GitHub) | yes: see open item 2 |
+| `docs/PROJECT_BRIEF.md` | **personal** | Rithika's own name, degree, TA role, job search and internship | repo (already public on GitHub) | yes, in this repo; left out of the course export (decision 2 below) |
 | Git history: author name and email on every commit | **personal** | Rithika's own | repo history (`git archive` exports leave it out) | yes (history) |
 | `.env` (API keys) | secret | Never committed (`.gitignore`). No committed Scout run read it: every Scout run used RulePolicy or CorroboratingPolicy, with zero Claude calls. | local only | no |
 | `data/cache/llm_cache.sqlite` (M1 rewrite cache, named in CLAUDE.md) | internal | Not present on this machine: `data/cache/` held only `scout_mini_embeddings/` on 2026-12-17 | none here | no |
@@ -50,8 +50,13 @@ rm -rf runs/
 Deleting `runs/` removes the originals of the committed gate-run copies; the copies in `evidence/scout/` stay. Deleting the MS MARCO archive means a mini rebuild downloads it again (1.06 GB).
 
 ## Exclusions
-MS MARCO passage text, credentials and personal data are never committed (contract, section 13). A check run by Claude Code on 2026-12-17 compared the first 60 characters of each of the 4,009 mini passages against every git-tracked file: 0 matches.
+MS MARCO passage text, credentials and personal data are never committed (contract, section 13). A check run by Claude Code on 2026-12-17 compared the first 60 characters of each of the 4,009 mini passages against every git-tracked file: 0 matches. Query text: see decision 1 below.
 
-## Open items found while drafting this (for Rithika to decide)
-1. **MS MARCO query text is committed in three places.** The same 2026-12-17 check found the exact text of one mini query in each of these files: `evidence/scout/audit/FINDINGS.md` (finding #7, qid 96379), `tests/test_leak_v3.py` and `tests/test_rewrite.py` (the last two are from M1). The contract says "MS MARCO text is never committed", which is about passage text in section 2. Whether short query strings are covered is Rithika's call. Nothing has been changed.
-2. **`docs/PROJECT_BRIEF.md` holds personal details** (job search, internship, TA role). The course asks that personal records stay off the repository. It is already public on GitHub and is included in the draft export. Rithika decides whether to keep it, trim it or leave it out of the submission.
+## Decisions on items found while drafting (Rithika, 2026-12-17)
+1. **MS MARCO query text.** Five short MS MARCO query strings had been committed, against contract section 13:
+   - Three were found by the first check (the 68 mini queries), in `evidence/scout/audit/FINDINGS.md` (finding #7, query 96379), `tests/test_leak_v3.py` (query 1085533) and `tests/test_rewrite.py` (query 1088164).
+   - Two more were found by a wider check against all 6,980 dev/small queries, in an M1 entry of `docs/FRICTIONAL.md` (queries 1086860 and 1089156).
+   - Rithika decided to refer to queries by id. In FINDINGS.md and FRICTIONAL.md the strings were replaced with the query ids. In the two tests they were replaced with synthetic stand-ins, with the query id in a comment, so the tests check the same behaviour.
+   - After the change, no tracked file contained the text of any dev/small query of 15 characters or more (shorter queries were not checked).
+   - Earlier commits in git history still contain the strings. Recorded in the contract change log.
+2. **`docs/PROJECT_BRIEF.md` holds personal details** (job search, internship, TA role). Rithika decided to keep it in this repository and to leave it out of the course export (`fall-2026/rithika-s/final-project/`).
