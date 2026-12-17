@@ -20,6 +20,7 @@ _EXPORTS: dict[str, str] = {
     # policies
     "RulePolicy": "policies",
     "ClaudePolicy": "policies",
+    "CorroboratingPolicy": "policies",
     # dispatcher
     "Dispatcher": "dispatcher",
     "POLICY": "dispatcher",
@@ -47,6 +48,7 @@ _EXPORTS: dict[str, str] = {
     "lexical_support": "verifier",
     "support_fraction": "verifier",
     "verify": "verifier",
+    "verify_v2": "verifier",
     "SUPPORT_THRESHOLD": "verifier",
 }
 

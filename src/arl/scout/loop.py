@@ -5,6 +5,11 @@ Stop rules, checked before every step: the budget (steps, tool calls, passages r
 calls). A policy's "propose" ends the run as EVIDENCE_SUFFICIENT only if the Verifier
 finds support among the passages actually read; otherwise the run continues. The last
 trace line of every run is {"decision": "exit", "note": <exit code name>}.
+
+verifier="v1" (default) uses lexical support only; verifier="v2" (contract section 8,
+amended 2026-12-17) also needs two retrievers in the ledger. With v2 the ledger records
+every search appearance of a read, non-quarantined passage, so corroboration found after
+the read still counts.
 """
 
 from __future__ import annotations
@@ -23,11 +28,12 @@ from arl.scout.gate import Citation, Proposal
 from arl.scout.state import LedgerEntry, StateStore
 from arl.scout.types import Budget, Decision, Observation
 from arl.scout.untrusted import DISABLED_LABEL, scan
-from arl.scout.verifier import supported_pids
+from arl.scout.verifier import supported_pids, supported_pids_v2
 
 MAX_CITED = 3
 SNIPPET_CHARS = 200
 DENIED_STREAK_LIMIT = 2  # the same policy hitting the permission wall twice in a row
+VERIFIERS = ("v1", "v2")
 
 
 @dataclass
@@ -51,6 +57,7 @@ class _RunState:
     read: dict[str, str] = field(default_factory=dict)
     searched: list[tuple[str, str]] = field(default_factory=list)
     found_by: dict[str, LedgerEntry] = field(default_factory=dict)
+    appearances: dict[str, list[LedgerEntry]] = field(default_factory=dict)  # v2 ledger
     ledger: list[LedgerEntry] = field(default_factory=list)
     steps: int = 0
     tool_calls: int = 0
@@ -74,7 +81,11 @@ class _Loop:
         budget: Budget,
         on_trace: Callable[[dict[str, Any]], None] | None,
         untrusted_check: bool = True,
+        verifier: str = "v1",
     ) -> None:
+        if verifier not in VERIFIERS:
+            raise ValueError(f"verifier must be one of {VERIFIERS}, got {verifier!r}")
+        self.verifier = verifier
         self.policy = policy
         self.untrusted_check = untrusted_check
         self.budget = budget
@@ -140,6 +151,14 @@ class _Loop:
             }
         )
 
+    def supported(self) -> list[str]:
+        """Verifier-supported pids (at most MAX_CITED), for the configured verifier."""
+        if self.verifier == "v2":
+            return supported_pids_v2(
+                self.s.question, self.s.ledger, self.s.verifiable(), limit=MAX_CITED
+            )
+        return supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
+
     def save_state(self) -> None:
         counters = {
             "steps": self.s.steps,
@@ -164,7 +183,7 @@ class _Loop:
             results=list(self.s.results),
             read=dict(self.s.read),
             quarantined=sorted(self.s.quarantined),
-            supported=supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED),
+            supported=self.supported(),
             searched=list(self.s.searched),
             budget_left=self.budget_left(),
         )
@@ -188,7 +207,7 @@ class _Loop:
         return self.on_tool(step, decision)
 
     def on_propose(self, step: int, decision: Decision) -> ExitCode | None:
-        cited = supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
+        cited = self.supported()
         if cited:
             note = f"Verifier: {len(cited)} supporting passage(s)"
             self.trace(step, "propose", "ACCEPTED", note, result_pids=cited)
@@ -259,7 +278,13 @@ class _Loop:
             self.s.results = [(str(p), float(sc)) for p, sc in result.value]
             self.s.searched.append((tool, args["query"]))
             for rank, (pid, _) in enumerate(self.s.results, start=1):
-                self.s.found_by.setdefault(pid, LedgerEntry(pid, label, rank, args["query"]))
+                entry = LedgerEntry(pid, label, rank, args["query"])
+                self.s.found_by.setdefault(pid, entry)
+                seen = self.s.appearances.setdefault(pid, [])
+                if entry not in seen:
+                    seen.append(entry)
+                    if self.verifier == "v2" and pid in self.s.verifiable():
+                        self.s.ledger.append(entry)  # corroboration found after the read
         elif tool == "read_passage":
             pid = args["pid"]
             self.s.read[pid] = str(result.value)
@@ -276,7 +301,12 @@ class _Loop:
                     result_pids=[pid],
                 )
                 return
-            self.s.ledger.append(self.s.found_by.get(pid, LedgerEntry(pid, "direct", 0, "")))
+            if self.verifier == "v2":
+                self.s.ledger.extend(
+                    self.s.appearances.get(pid) or [LedgerEntry(pid, "direct", 0, "")]
+                )
+            else:
+                self.s.ledger.append(self.s.found_by.get(pid, LedgerEntry(pid, "direct", 0, "")))
 
     # --- whole run ----------------------------------------------------------------------
 
@@ -299,11 +329,7 @@ class _Loop:
                 self.save_state()
         except Exception as exc:  # noqa: BLE001  contract: any failure still ends with one exit
             exit_code, note = ExitCode.ERROR, f"{type(exc).__name__}: {exc}"
-        cited_pids = (
-            supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
-            if exit_code is ExitCode.EVIDENCE_SUFFICIENT
-            else []
-        )
+        cited_pids = self.supported() if exit_code is ExitCode.EVIDENCE_SUFFICIENT else []
         self.trace(
             self.s.steps,
             "exit",
@@ -343,10 +369,12 @@ def run_scout(
     budget: Budget | None = None,
     on_trace: Callable[[dict[str, Any]], None] | None = None,
     untrusted_check: bool = True,
+    verifier: str = "v1",
 ) -> RunResult:
     """Run Scout on one question. Writes only inside runs_root/run_id/.
 
     untrusted_check=False exists only to demonstrate the failure it prevents.
+    verifier: "v1" (lexical support) or "v2" (lexical support + two retrievers).
     """
     loop = _Loop(
         question,
@@ -357,5 +385,6 @@ def run_scout(
         budget or Budget(),
         on_trace,
         untrusted_check=untrusted_check,
+        verifier=verifier,
     )
     return loop.run()

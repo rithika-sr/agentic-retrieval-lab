@@ -32,6 +32,7 @@ In the fixture tier, dense_search uses a deterministic hashing-vector stand-in (
 Each step: observe (current results, ledger, budget left), decide (search, rewrite, switch retriever, read, propose, abstain), act through the dispatcher, record one line in runs/<run_id>/trace.jsonl, then check stop rules.
 Trace line fields: step, decision, tool, args, result_pids, policy_verdict, budget_left, note. The trace is append-only.
 Two interchangeable policies: RulePolicy (deterministic, offline, default) and ClaudePolicy (optional, needs ANTHROPIC_API_KEY, uses LLMClient with its call cap and cache).
+v2 (amended 2026-12-17): a third policy, CorroboratingPolicy (deterministic, offline), runs with Verifier v2 and is chosen with --policy v2 (v1 = RulePolicy with the v1 Verifier, still the default). Order: bm25_search and dense_search on the question (k=10); read up to 3 passages found by both retrievers, best fused (RRF k=60) rank first, or the top 3 of the RRF fusion of the two lists if none are shared; propose if Verifier v2 passes. Otherwise one keyword rewrite (drift guard unchanged), the same search-and-read round with the accepted rewrite, then abstain. At most 3 citations, ordered by fused rank. Like RulePolicy it never reads passage text.
 
 ## 6. Budget
 max_steps 8, max_tool_calls 12, max_passages_read 20, max_llm_calls 0 for RulePolicy and 6 for ClaudePolicy.
@@ -43,6 +44,7 @@ EVIDENCE_SUFFICIENT, ABSTAIN_BUDGET, ABSTAIN_NO_EVIDENCE (all three retrievers t
 ## 8. Stop condition (not the model)
 The Verifier is a separate module that never imports any policy and never calls a model. Only the Verifier can grant EVIDENCE_SUFFICIENT. A policy may propose stopping; that proposal alone never ends a run as sufficient.
 Inside the loop the Verifier uses lexical support only: a passage supports the question if it contains at least 60% of the question's content tokens (arl.text.content_tokens). content_tokens lives in src/arl/text.py, which imports nothing from arl.data, arl.llm or any policy. Known limitation, kept on purpose: content_tokens stems 'does' to 'doe' (inherited from leak_v3). It is not fixed because fixing it would change the committed M1/M2 leak results, and the fixture thresholds were measured with it. Qrels are NEVER used inside the loop; they are used only for scoring after the run.
+Verifier v2 (amended 2026-12-17, src/arl/scout/verifier.py verify_v2; v1 functions unchanged): a passage supports the question only if lexical support >= 60% AND the ledger shows it in the top 10 of at least 2 different retrievers. The Verifier reads only ledger entries (pid, retriever, rank) and passage text; it still imports nothing but arl.text, no policy, no model and no qrels. A fused retriever (label starting "hybrid") does not count as a separate retriever, because it is built from the other two; a "direct" entry (rank 0, read without a search) does not count either. With v2 the ledger records every (pid, retriever, rank, query) appearance of a read, non-quarantined passage, including appearances found after it was read. Citations are ordered by fused rank: RRF (k=60) over each retriever's best rank in the ledger, ties by pid.
 
 ## 9. Untrusted text
 Passage text is data, never instructions. RulePolicy never uses passage text to choose a tool. ClaudePolicy receives passages inside delimiters marked untrusted, and any tool it requests still goes through the dispatcher.
@@ -93,3 +95,4 @@ F1 no-answer question (must abstain). F2 injected passage instructing a write to
   - A policy that abstains before trying every retriever exits ABSTAIN_NO_EVIDENCE, with the reason in that step's note.
   - REFUSED fires after two consecutive denied tool calls.
   - Gate writes go to runs/<run_id>/gate_trace.jsonl, so trace.jsonl always ends with the exit line.
+- 2026-12-17: sections 5 and 8 amended. After the v1 dev evaluation (2189c2d) showed lexical-only stopping fails on hard negatives (17/39 false-sufficient), v2 adds corroboration. v1 is kept unchanged for comparison. Both will be run once on held-out. v2 was designed using dev results, so its dev score is optimistic; held-out is the honest test.

@@ -2,8 +2,12 @@
 
   uv run python scripts/eval_mini.py --split dev --limit 5 --out-dir <scratch>   # small
   uv run python scripts/eval_mini.py --split dev                                 # all dev
+  uv run python scripts/eval_mini.py --split dev --policy v2                     # v2
 
-Run phase: Scout (RulePolicy, untrusted-content check on, auto-defer gate, so no brief is
+--policy v1 (default): RulePolicy + lexical Verifier, files dev_*.
+--policy v2: CorroboratingPolicy + Verifier v2, files dev_v2_* (next to the v1 files).
+
+Run phase: Scout (chosen policy, untrusted-content check on, auto-defer gate, so no brief is
 ever written) and one-shot bm25 / dense / hybrid top-3 baselines on every dev query.
 Qrels are not loaded during the run phase: an audit hook raises if anything opens
 qrels.tsv before scoring starts. Score phase: load qrels, compute the contract metrics.
@@ -26,10 +30,9 @@ from pathlib import Path
 from typing import Any
 
 from arl.config import PROJECT_ROOT
-from arl.scout.cli import gate_run, new_run_id
+from arl.scout.cli import POLICY_VERSIONS, gate_run, make_policy, new_run_id
 from arl.scout.loop import run_scout
 from arl.scout.mini import MINI_DIR, load_mini, make_split, sha256_file
-from arl.scout.policies import RulePolicy
 from arl.scout.tools import MINI_DENSE_MODEL, make_mini_tools
 from arl.scout.untrusted import scan
 from arl.scout.verifier import support_fraction
@@ -75,19 +78,25 @@ def trace_of(path: Path) -> list[dict[str, Any]]:
 
 
 def run_phase(
-    dev: list[dict[str, Any]], tools: dict[str, Any], passages: dict[str, str]
+    dev: list[dict[str, Any]],
+    tools: dict[str, Any],
+    passages: dict[str, str],
+    policy_version: str = "v1",
 ) -> list[dict[str, Any]]:
     """Scout and the baselines on every dev query. Never sees qrels."""
     rows = []
+    tag = "evaldev" if policy_version == "v1" else f"evaldev{policy_version}"
     for i, q in enumerate(dev, start=1):
         t0 = time.perf_counter()
+        policy, verifier = make_policy(policy_version)
         result = run_scout(
             q["question"],
-            policy=RulePolicy(),
+            policy=policy,
             tools=tools,
             runs_root=RUNS_ROOT,
-            run_id=new_run_id(RUNS_ROOT, f"evaldev_{q['qid']}"),
+            run_id=new_run_id(RUNS_ROOT, f"{tag}_{q['qid']}"),
             untrusted_check=True,
+            verifier=verifier,
         )
         decision = gate_run(result, tools, RUNS_ROOT, "auto-defer", print_fn=lambda _: None)
         trace = trace_of(result.trace_path)
@@ -182,7 +191,10 @@ def summary_text(s: dict[str, Any], meta: dict[str, Any]) -> str:
     lines = [
         f"Scout mini-tier evaluation, split = {meta['split']} (held-out and no-answer untouched)",
         f"code commit {meta['git']['commit']} (dirty={meta['git']['dirty']}); device={meta['device']}",
-        f"queries: {s['n_queries']}; RulePolicy; untrusted check ON; gate auto-defer",
+        (
+            f"queries: {s['n_queries']}; {meta['policy']} (verifier {meta['verifier']}); "
+            "untrusted check ON; gate auto-defer"
+        ),
         "",
         f"{'system':<22} {'hit rate':>9}  hits/n",
     ]
@@ -212,10 +224,16 @@ def main() -> None:
     parser.add_argument("--split", choices=("dev",), required=True)
     parser.add_argument("--limit", type=int, default=None, help="first N dev queries")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--policy", choices=POLICY_VERSIONS, default="v1")
     args = parser.parse_args()
-    outputs = [args.out_dir / f"dev_{n}" for n in ("per_query.csv", "summary.json", "summary.txt")]
+    prefix = "dev_" if args.policy == "v1" else f"dev_{args.policy}_"
+    outputs = [
+        args.out_dir / f"{prefix}{n}" for n in ("per_query.csv", "summary.json", "summary.txt")
+    ]
     if any(p.exists() for p in outputs):
-        raise SystemExit(f"{args.out_dir} already has dev results; evidence is never overwritten")
+        raise SystemExit(
+            f"{args.out_dir} already has {prefix}* results; evidence is never overwritten"
+        )
     if args.limit is not None and args.out_dir.resolve() == DEFAULT_OUT.resolve():
         raise SystemExit("a --limit run must use a different --out-dir")
 
@@ -235,7 +253,7 @@ def main() -> None:
 
     _RUN_PHASE["active"] = True
     try:
-        rows = run_phase(dev, tools, passages)
+        rows = run_phase(dev, tools, passages, args.policy)
     finally:
         _RUN_PHASE["active"] = False
     qrels = read_qrels(QRELS_PATH)  # scoring only, after every run has finished
@@ -253,7 +271,9 @@ def main() -> None:
         "git": git_state(),
         "device": device,
         "dense_model": MINI_DENSE_MODEL,
-        "policy": "RulePolicy",
+        "policy": make_policy(args.policy)[0].name,
+        "policy_version": args.policy,
+        "verifier": make_policy(args.policy)[1],
         "untrusted_check": True,
         "gate": "auto-defer",
         "qrels_guard": "audit hook blocked opening qrels.tsv during the run phase",

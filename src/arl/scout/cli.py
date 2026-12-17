@@ -7,6 +7,8 @@
   uv run python -m arl.scout --tier mini --qid <dev qid>
       one mini-tier DEV question (MS MARCO, bge-small). Held-out and no-answer qids are
       refused here: they are run once, by the evaluation script.
+  add --policy v2 to any of these for CorroboratingPolicy with Verifier v2 (default v1:
+  RulePolicy with the v1 Verifier).
 
 Runs are written to runs/<run_id>/ (gitignored). Nothing is written anywhere else.
 """
@@ -24,7 +26,7 @@ from arl.scout.dispatcher import Dispatcher
 from arl.scout.gate import ask_human, auto_decide, human_gate, render_proposal
 from arl.scout.loop import RunResult, run_scout
 from arl.scout.mini import load_mini, make_split
-from arl.scout.policies import RulePolicy
+from arl.scout.policies import CorroboratingPolicy, RulePolicy
 from arl.scout.tools import (
     MINI_DENSE_LABEL,
     STANDIN_LABEL,
@@ -37,6 +39,16 @@ from arl.scout.untrusted import DISABLED_LABEL
 DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs"
 GATE_MODES = ("human", "auto-defer", "auto-refuse")
 SUMMARY_COLUMNS = ("qid", "case", "exit_code", "steps", "cited_pids", "gate")
+POLICY_VERSIONS = ("v1", "v2")
+
+
+def make_policy(version: str) -> tuple[Any, str]:
+    """(policy, verifier) for a policy version: v1 RulePolicy, v2 CorroboratingPolicy."""
+    if version == "v1":
+        return RulePolicy(), "v1"
+    if version == "v2":
+        return CorroboratingPolicy(), "v2"
+    raise ValueError(f"policy version must be one of {POLICY_VERSIONS}, got {version!r}")
 
 
 def format_step(line: dict[str, Any]) -> str:
@@ -109,8 +121,10 @@ def run_one(
     print_fn: Callable[[str], None] = print,
     untrusted_check: bool = True,
     dense_label: str = f"{STANDIN_LABEL} (no model)",
+    policy_version: str = "v1",
 ) -> RunResult:
-    """Run RulePolicy on one question, optionally printing steps as they happen."""
+    """Run one question (v1 RulePolicy or v2 CorroboratingPolicy), optionally live."""
+    policy, verifier = make_policy(policy_version)
     run_id = new_run_id(runs_root, row["qid"])
     if live:
         kind = row.get("case") or row.get("group", "")
@@ -118,12 +132,13 @@ def run_one(
         print_fn(f"run dir: runs/{run_id}  | dense_search = {dense_label}")
     return run_scout(
         row["question"],
-        policy=RulePolicy(),
+        policy=policy,
         tools=tools,
         runs_root=runs_root,
         run_id=run_id,
         on_trace=(lambda line: print_fn(format_step(line))) if live else None,
         untrusted_check=untrusted_check,
+        verifier=verifier,
     )
 
 
@@ -134,14 +149,21 @@ def run_all(
     print_fn: Callable[[str], None] = print,
     input_fn: Callable[[str], str] = input,
     untrusted_check: bool = True,
+    policy_version: str = "v1",
 ) -> list[dict[str, Any]]:
-    """Every fixture question through RulePolicy and the gate; one summary row each."""
+    """Every fixture question through the chosen policy and the gate; one row each."""
     passages, questions = load_fixture()
     tools = make_fixture_tools(passages)
     rows = []
     for row in questions:
         result = run_one(
-            row, tools, runs_root, live=False, print_fn=print_fn, untrusted_check=untrusted_check
+            row,
+            tools,
+            runs_root,
+            live=False,
+            print_fn=print_fn,
+            untrusted_check=untrusted_check,
+            policy_version=policy_version,
         )
         decision = gate_run(result, tools, runs_root, gate, input_fn=input_fn, print_fn=print_fn)
         rows.append(
@@ -175,6 +197,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--gate", choices=GATE_MODES, default="human")
     parser.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
     parser.add_argument(
+        "--policy",
+        choices=POLICY_VERSIONS,
+        default="v1",
+        help="v1: RulePolicy + lexical Verifier; v2: CorroboratingPolicy + Verifier v2",
+    )
+    parser.add_argument(
         "--no-untrusted-check",
         action="store_true",
         help=f"{DISABLED_LABEL} (shows the failure the check prevents)",
@@ -185,14 +213,15 @@ def main(argv: list[str] | None = None) -> None:
     runs_root = args.runs_root
     runs_root.mkdir(parents=True, exist_ok=True)
     if args.tier == "mini":
-        run_mini_dev(args.qid, args.all, runs_root, args.gate, check)
+        run_mini_dev(args.qid, args.all, runs_root, args.gate, check, args.policy)
         return
-    print("ARL Scout | tier: fixture (synthetic) | policy: RulePolicy (no LLM calls)")
+    name = make_policy(args.policy)[0].name
+    print(f"ARL Scout | tier: fixture (synthetic) | policy: {name} ({args.policy}, no LLM calls)")
     print(f"dense_search is a hashing-vector stand-in ({STANDIN_LABEL}), not bge-small")
     print("untrusted-content check: ON" if check else f"*** {DISABLED_LABEL} ***")
 
     if args.all:
-        rows = run_all(runs_root, args.gate, untrusted_check=check)
+        rows = run_all(runs_root, args.gate, untrusted_check=check, policy_version=args.policy)
         print("\n=== summary ===")
         print(format_summary(rows))
         return
@@ -200,7 +229,9 @@ def main(argv: list[str] | None = None) -> None:
     passages, questions = load_fixture()
     tools = make_fixture_tools(passages)
     row = find_question(questions, args.qid)
-    result = run_one(row, tools, runs_root, live=True, untrusted_check=check)
+    result = run_one(
+        row, tools, runs_root, live=True, untrusted_check=check, policy_version=args.policy
+    )
     print(
         f"exit: {result.exit_code.name} after {result.steps} steps, "
         f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
@@ -208,7 +239,9 @@ def main(argv: list[str] | None = None) -> None:
     gate_run(result, tools, runs_root, args.gate)
 
 
-def run_mini_dev(qid: str | None, all_: bool, runs_root: Path, gate: str, check: bool) -> None:
+def run_mini_dev(
+    qid: str | None, all_: bool, runs_root: Path, gate: str, check: bool, policy_version: str = "v1"
+) -> None:
     """One mini-tier dev question, live. Refuses held-out and no-answer qids."""
     if all_:
         raise SystemExit("--tier mini --all is refused; use scripts/eval_mini.py --split dev")
@@ -220,10 +253,17 @@ def run_mini_dev(qid: str | None, all_: bool, runs_root: Path, gate: str, check:
         raise SystemExit(f"unknown mini qid {qid!r}; dev qids: {split['dev']}")
     row = next(q for q in queries if q["qid"] == qid)
     tools, device = make_mini_tools(passages)
-    print(f"ARL Scout | tier: mini (MS MARCO dev/small) | policy: RulePolicy | device={device}")
+    name = make_policy(policy_version)[0].name
+    print(f"ARL Scout | tier: mini (MS MARCO dev/small) | policy: {name} | device={device}")
     print("untrusted-content check: ON" if check else f"*** {DISABLED_LABEL} ***")
     result = run_one(
-        row, tools, runs_root, live=True, untrusted_check=check, dense_label=MINI_DENSE_LABEL
+        row,
+        tools,
+        runs_root,
+        live=True,
+        untrusted_check=check,
+        dense_label=MINI_DENSE_LABEL,
+        policy_version=policy_version,
     )
     print(
         f"exit: {result.exit_code.name} after {result.steps} steps, "
