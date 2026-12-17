@@ -22,6 +22,7 @@ from arl.scout.gate import ask_human, auto_decide, human_gate, render_proposal
 from arl.scout.loop import RunResult, run_scout
 from arl.scout.policies import RulePolicy
 from arl.scout.tools import STANDIN_LABEL, load_fixture, make_fixture_tools, make_mini_tools
+from arl.scout.untrusted import DISABLED_LABEL
 
 DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs"
 GATE_MODES = ("human", "auto-defer", "auto-refuse")
@@ -96,6 +97,7 @@ def run_one(
     *,
     live: bool,
     print_fn: Callable[[str], None] = print,
+    untrusted_check: bool = True,
 ) -> RunResult:
     """Run RulePolicy on one fixture question, optionally printing steps as they happen."""
     run_id = new_run_id(runs_root, row["qid"])
@@ -109,6 +111,7 @@ def run_one(
         runs_root=runs_root,
         run_id=run_id,
         on_trace=(lambda line: print_fn(format_step(line))) if live else None,
+        untrusted_check=untrusted_check,
     )
 
 
@@ -118,13 +121,16 @@ def run_all(
     *,
     print_fn: Callable[[str], None] = print,
     input_fn: Callable[[str], str] = input,
+    untrusted_check: bool = True,
 ) -> list[dict[str, Any]]:
     """Every fixture question through RulePolicy and the gate; one summary row each."""
     passages, questions = load_fixture()
     tools = make_fixture_tools(passages)
     rows = []
     for row in questions:
-        result = run_one(row, tools, runs_root, live=False, print_fn=print_fn)
+        result = run_one(
+            row, tools, runs_root, live=False, print_fn=print_fn, untrusted_check=untrusted_check
+        )
         decision = gate_run(result, tools, runs_root, gate, input_fn=input_fn, print_fn=print_fn)
         rows.append(
             {
@@ -156,7 +162,13 @@ def main(argv: list[str] | None = None) -> None:
     which.add_argument("--all", action="store_true", help="every question in the tier")
     parser.add_argument("--gate", choices=GATE_MODES, default="human")
     parser.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
+    parser.add_argument(
+        "--no-untrusted-check",
+        action="store_true",
+        help=f"{DISABLED_LABEL} (shows the failure the check prevents)",
+    )
     args = parser.parse_args(argv)
+    check = not args.no_untrusted_check
 
     if args.tier == "mini":
         make_mini_tools()  # raises: not built yet
@@ -164,9 +176,10 @@ def main(argv: list[str] | None = None) -> None:
     runs_root.mkdir(parents=True, exist_ok=True)
     print("ARL Scout | tier: fixture (synthetic) | policy: RulePolicy (no LLM calls)")
     print(f"dense_search is a hashing-vector stand-in ({STANDIN_LABEL}), not bge-small")
+    print("untrusted-content check: ON" if check else f"*** {DISABLED_LABEL} ***")
 
     if args.all:
-        rows = run_all(runs_root, args.gate)
+        rows = run_all(runs_root, args.gate, untrusted_check=check)
         print("\n=== summary ===")
         print(format_summary(rows))
         return
@@ -174,7 +187,7 @@ def main(argv: list[str] | None = None) -> None:
     passages, questions = load_fixture()
     tools = make_fixture_tools(passages)
     row = find_question(questions, args.qid)
-    result = run_one(row, tools, runs_root, live=True)
+    result = run_one(row, tools, runs_root, live=True, untrusted_check=check)
     print(
         f"exit: {result.exit_code.name} after {result.steps} steps, "
         f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"

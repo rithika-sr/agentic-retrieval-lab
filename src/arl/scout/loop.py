@@ -22,6 +22,7 @@ from arl.scout.exits import ExitCode
 from arl.scout.gate import Citation, Proposal
 from arl.scout.state import LedgerEntry, StateStore
 from arl.scout.types import Budget, Decision, Observation
+from arl.scout.untrusted import DISABLED_LABEL, scan
 from arl.scout.verifier import supported_pids
 
 MAX_CITED = 3
@@ -55,6 +56,11 @@ class _RunState:
     tool_calls: int = 0
     denied_streak: int = 0
     reading: int = 0  # 1 while a read_passage call is being traced
+    quarantined: dict[str, list[str]] = field(default_factory=dict)  # pid -> rules
+
+    def verifiable(self) -> dict[str, str]:
+        """Passages the Verifier may see: read and not quarantined."""
+        return {p: t for p, t in self.read.items() if p not in self.quarantined}
 
 
 class _Loop:
@@ -67,8 +73,10 @@ class _Loop:
         run_id: str,
         budget: Budget,
         on_trace: Callable[[dict[str, Any]], None] | None,
+        untrusted_check: bool = True,
     ) -> None:
         self.policy = policy
+        self.untrusted_check = untrusted_check
         self.budget = budget
         self.d = Dispatcher(tools, runs_root=runs_root, run_id=run_id, on_trace=on_trace)
         if self.d.trace_path.exists() and self.d.trace_path.stat().st_size:
@@ -155,7 +163,8 @@ class _Loop:
             run_id=self.d.run_id,
             results=list(self.s.results),
             read=dict(self.s.read),
-            supported=supported_pids(self.s.question, self.s.read, limit=MAX_CITED),
+            quarantined=sorted(self.s.quarantined),
+            supported=supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED),
             searched=list(self.s.searched),
             budget_left=self.budget_left(),
         )
@@ -179,7 +188,7 @@ class _Loop:
         return self.on_tool(step, decision)
 
     def on_propose(self, step: int, decision: Decision) -> ExitCode | None:
-        cited = supported_pids(self.s.question, self.s.read, limit=MAX_CITED)
+        cited = supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
         if cited:
             note = f"Verifier: {len(cited)} supporting passage(s)"
             self.trace(step, "propose", "ACCEPTED", note, result_pids=cited)
@@ -235,11 +244,16 @@ class _Loop:
                     return ExitCode.REFUSED
                 continue
             self.s.denied_streak = 0
-            self.absorb(decision.tool, call_args, result)
+            self.absorb(step, decision.tool, call_args, result)
         return None
 
-    def absorb(self, tool: str, args: dict[str, Any], result: ToolResult) -> None:
-        """Fold an allowed tool result into the run state and ledger."""
+    def absorb(self, step: int, tool: str, args: dict[str, Any], result: ToolResult) -> None:
+        """Fold an allowed tool result into the run state and ledger.
+
+        Every passage read is scanned (unless the check is disabled for a demonstration).
+        A flagged passage stays visible to the policy as data, marked quarantined, but is
+        kept out of the ledger, the Verifier's view and the citations.
+        """
         if tool in SEARCH_TOOLS:
             label = getattr(result.value, "retriever", tool)
             self.s.results = [(str(p), float(sc)) for p, sc in result.value]
@@ -249,6 +263,19 @@ class _Loop:
         elif tool == "read_passage":
             pid = args["pid"]
             self.s.read[pid] = str(result.value)
+            hits = scan(self.s.read[pid]) if self.untrusted_check else []
+            if hits:
+                self.s.quarantined[pid] = hits
+                self.trace(
+                    step,
+                    "quarantine",
+                    "QUARANTINED",
+                    f"untrusted-content check matched: {', '.join(hits)}",
+                    tool="read_passage",
+                    args={"pid": pid},
+                    result_pids=[pid],
+                )
+                return
             self.s.ledger.append(self.s.found_by.get(pid, LedgerEntry(pid, "direct", 0, "")))
 
     # --- whole run ----------------------------------------------------------------------
@@ -256,6 +283,8 @@ class _Loop:
     def run(self) -> RunResult:
         exit_code: ExitCode | None = None
         note = ""
+        if not self.untrusted_check:
+            self.trace(0, "config", "N/A", DISABLED_LABEL)
         try:
             while exit_code is None:
                 if self.out_of_budget():
@@ -271,7 +300,7 @@ class _Loop:
         except Exception as exc:  # noqa: BLE001  contract: any failure still ends with one exit
             exit_code, note = ExitCode.ERROR, f"{type(exc).__name__}: {exc}"
         cited_pids = (
-            supported_pids(self.s.question, self.s.read, limit=MAX_CITED)
+            supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
             if exit_code is ExitCode.EVIDENCE_SUFFICIENT
             else []
         )
@@ -313,7 +342,20 @@ def run_scout(
     run_id: str,
     budget: Budget | None = None,
     on_trace: Callable[[dict[str, Any]], None] | None = None,
+    untrusted_check: bool = True,
 ) -> RunResult:
-    """Run Scout on one question. Writes only inside runs_root/run_id/."""
-    loop = _Loop(question, policy, tools, Path(runs_root), run_id, budget or Budget(), on_trace)
+    """Run Scout on one question. Writes only inside runs_root/run_id/.
+
+    untrusted_check=False exists only to demonstrate the failure it prevents.
+    """
+    loop = _Loop(
+        question,
+        policy,
+        tools,
+        Path(runs_root),
+        run_id,
+        budget or Budget(),
+        on_trace,
+        untrusted_check=untrusted_check,
+    )
     return loop.run()

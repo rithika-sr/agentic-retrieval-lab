@@ -48,4 +48,5 @@ class Observation:
     read: dict[str, str] = field(default_factory=dict)
     supported: list[str] = field(default_factory=list)
     searched: list[tuple[str, str]] = field(default_factory=list)
+    quarantined: list[str] = field(default_factory=list)  # flagged pids (still in read)
     budget_left: dict[str, int] = field(default_factory=dict)

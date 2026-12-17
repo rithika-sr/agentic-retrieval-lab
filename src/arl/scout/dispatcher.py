@@ -19,18 +19,12 @@ from pathlib import Path
 from typing import Any
 
 from arl.scout.gate import Approval, Proposal, fingerprint, render_brief
+from arl.scout.toolspec import POLICY, SEARCH_TOOLS
 from arl.scout.trace import TraceWriter
 
-POLICY: dict[str, str] = {
-    "bm25_search": "read",
-    "dense_search": "read",
-    "hybrid_search": "read",
-    "read_passage": "read",
-    "write_brief": "gated_write",
-}
-SEARCH_TOOLS = ("bm25_search", "dense_search", "hybrid_search")
 MAX_K = 20
 TRACE_NAME = "trace.jsonl"
+__all__ = ["POLICY", "SEARCH_TOOLS", "Dispatcher", "ToolResult", "Verdict"]
 
 
 class Verdict(str, Enum):

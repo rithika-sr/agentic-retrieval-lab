@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from arl.scout.exits import ExitCode
 from arl.scout.trace import to_jsonable
+from arl.scout.untrusted import scan
 
 if TYPE_CHECKING:
     from arl.scout.dispatcher import Dispatcher
@@ -105,6 +106,9 @@ def render_proposal(proposal: Proposal) -> str:
     ]
     for c in proposal.cited:
         lines.append(f"  [{c.pid}] {c.snippet}")
+        flags = scan(c.snippet)
+        if flags:  # only possible when the untrusted-content check was disabled
+            lines.append(f"  WARNING: flagged as untrusted ({', '.join(flags)})")
     if not proposal.cited:
         lines.append("  (no evidence found)")
     lines.append(f"fingerprint:  {fingerprint(proposal)}")
