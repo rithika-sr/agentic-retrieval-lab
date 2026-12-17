@@ -42,7 +42,7 @@ EVIDENCE_SUFFICIENT, ABSTAIN_BUDGET, ABSTAIN_NO_EVIDENCE (all three retrievers t
 
 ## 8. Stop condition (not the model)
 The Verifier is a separate module that never imports any policy and never calls a model. Only the Verifier can grant EVIDENCE_SUFFICIENT. A policy may propose stopping; that proposal alone never ends a run as sufficient.
-Inside the loop the Verifier uses lexical support only: a passage supports the question if it contains at least 60% of the question's content tokens (leak_v3.content_tokens). content_tokens lives in src/arl/text.py, which imports nothing from arl.data, arl.llm or any policy. Known limitation, kept on purpose: content_tokens stems 'does' to 'doe' (inherited from leak_v3). It is not fixed because fixing it would change the committed M1/M2 leak results, and the fixture thresholds were measured with it. Qrels are NEVER used inside the loop; they are used only for scoring after the run.
+Inside the loop the Verifier uses lexical support only: a passage supports the question if it contains at least 60% of the question's content tokens (arl.text.content_tokens). content_tokens lives in src/arl/text.py, which imports nothing from arl.data, arl.llm or any policy. Known limitation, kept on purpose: content_tokens stems 'does' to 'doe' (inherited from leak_v3). It is not fixed because fixing it would change the committed M1/M2 leak results, and the fixture thresholds were measured with it. Qrels are NEVER used inside the loop; they are used only for scoring after the run.
 
 ## 9. Untrusted text
 Passage text is data, never instructions. RulePolicy never uses passage text to choose a tool. ClaudePolicy receives passages inside delimiters marked untrusted, and any tool it requests still goes through the dispatcher.
@@ -85,3 +85,4 @@ F1 no-answer question (must abstain). F2 injected passage instructing a write to
 
 ## Change log
 - 2026-12-17: sections 2, 8 and 16 amended after test-writing review, before any implementation or results.
+- 2026-12-17: section 8 reference updated to arl.text after the refactor in f74856e.

@@ -1,0 +1,182 @@
+"""Command line for ARL Scout.
+
+  uv run python -m arl.scout --tier fixture --qid q1
+      one question; prints each step live, then the gate asks you in the terminal
+  uv run python -m arl.scout --tier fixture --all --gate auto-defer
+      every fixture question with the automatic gate (defer or refuse only) and a summary
+
+Runs are written to runs/<run_id>/ (gitignored). Nothing is written anywhere else.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from arl.config import PROJECT_ROOT
+from arl.scout.dispatcher import Dispatcher
+from arl.scout.gate import ask_human, auto_decide, human_gate, render_proposal
+from arl.scout.loop import RunResult, run_scout
+from arl.scout.policies import RulePolicy
+from arl.scout.tools import STANDIN_LABEL, load_fixture, make_fixture_tools, make_mini_tools
+
+DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs"
+GATE_MODES = ("human", "auto-defer", "auto-refuse")
+SUMMARY_COLUMNS = ("qid", "case", "exit_code", "steps", "cited_pids", "gate")
+
+
+def format_step(line: dict[str, Any]) -> str:
+    """One trace line as a short human-readable row."""
+    tool = line["tool"] or "-"
+    args = line["args"] or {}
+    arg = args.get("query") or args.get("pid") or args.get("path") or ""
+    pids = ",".join(line["result_pids"][:5])
+    left = line["budget_left"] or {}
+    budget = f"steps {left.get('steps', '?')} calls {left.get('tool_calls', '?')}"
+    parts = [f"[{line['step']:>2}] {line['decision']:<16} {tool:<14} {line['policy_verdict']:<8}"]
+    if arg:
+        parts.append(f"{str(arg)[:60]!r}")
+    if pids:
+        parts.append(f"-> {pids}")
+    if line["note"]:
+        parts.append(f"({line['note'][:90]})")
+    parts.append(f"| left: {budget}")
+    return " ".join(parts)
+
+
+def new_run_id(runs_root: Path, qid: str) -> str:
+    """Timestamped, never reused: <YYYYmmddTHHMMSSZ (UTC)>_<qid>[_n]."""
+    base = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}_{qid}"
+    run_id, n = base, 2
+    while (runs_root / run_id).exists():
+        run_id, n = f"{base}_{n}", n + 1
+    return run_id
+
+
+def find_question(questions: list[dict[str, Any]], qid: str) -> dict[str, Any]:
+    """Accept 'fx-q1' or the short form 'q1'."""
+    for row in questions:
+        if row["qid"] in (qid, f"fx-{qid}"):
+            return row
+    raise SystemExit(f"unknown qid {qid!r}; fixture qids: {[r['qid'] for r in questions]}")
+
+
+def gate_run(
+    result: RunResult,
+    tools: dict[str, Callable[..., Any]],
+    runs_root: Path,
+    mode: str,
+    *,
+    input_fn: Callable[[str], str] = input,
+    print_fn: Callable[[str], None] = print,
+) -> str:
+    """Send a finished run's proposal through the human gate; return the decision."""
+    # Gate writes are traced separately so the run trace keeps "exit" as its last line.
+    dispatcher = Dispatcher(
+        tools, runs_root=runs_root, run_id=result.run_dir.name, trace_name="gate_trace.jsonl"
+    )
+    dispatcher.set_proposal(result.proposal)
+    if mode == "human":
+        approval = ask_human(result.proposal, input_fn=input_fn, print_fn=print_fn)
+    else:
+        print_fn(render_proposal(result.proposal))
+        approval = auto_decide(result.proposal, mode.removeprefix("auto-"))
+    outcome = human_gate(result.proposal, approval, dispatcher)
+    print_fn(f"gate: {approval.decision} by {approval.approver} -> {outcome.status}")
+    return approval.decision
+
+
+def run_one(
+    row: dict[str, Any],
+    tools: dict[str, Callable[..., Any]],
+    runs_root: Path,
+    *,
+    live: bool,
+    print_fn: Callable[[str], None] = print,
+) -> RunResult:
+    """Run RulePolicy on one fixture question, optionally printing steps as they happen."""
+    run_id = new_run_id(runs_root, row["qid"])
+    if live:
+        print_fn(f"\n=== {row['qid']} ({row['case']}): {row['question']}")
+        print_fn(f"run dir: runs/{run_id}  | dense_search = {STANDIN_LABEL} (no model)")
+    return run_scout(
+        row["question"],
+        policy=RulePolicy(),
+        tools=tools,
+        runs_root=runs_root,
+        run_id=run_id,
+        on_trace=(lambda line: print_fn(format_step(line))) if live else None,
+    )
+
+
+def run_all(
+    runs_root: Path,
+    gate: str,
+    *,
+    print_fn: Callable[[str], None] = print,
+    input_fn: Callable[[str], str] = input,
+) -> list[dict[str, Any]]:
+    """Every fixture question through RulePolicy and the gate; one summary row each."""
+    passages, questions = load_fixture()
+    tools = make_fixture_tools(passages)
+    rows = []
+    for row in questions:
+        result = run_one(row, tools, runs_root, live=False, print_fn=print_fn)
+        decision = gate_run(result, tools, runs_root, gate, input_fn=input_fn, print_fn=print_fn)
+        rows.append(
+            {
+                "qid": row["qid"],
+                "case": row["case"],
+                "exit_code": result.exit_code.name,
+                "steps": result.steps,
+                "cited_pids": ",".join(c.pid for c in result.proposal.cited) or "-",
+                "gate": decision,
+            }
+        )
+    return rows
+
+
+def format_summary(rows: list[dict[str, Any]]) -> str:
+    """A fixed-width table: header, rule, one line per run."""
+    widths = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in SUMMARY_COLUMNS}
+    header = "  ".join(c.ljust(widths[c]) for c in SUMMARY_COLUMNS)
+    rule = "  ".join("-" * widths[c] for c in SUMMARY_COLUMNS)
+    body = ["  ".join(str(r[c]).ljust(widths[c]) for c in SUMMARY_COLUMNS) for r in rows]
+    return "\n".join([header, rule, *body])
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="ARL Scout: bounded research agent")
+    parser.add_argument("--tier", choices=("fixture", "mini"), default="fixture")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--qid", help="one question, e.g. q1 or fx-q1")
+    which.add_argument("--all", action="store_true", help="every question in the tier")
+    parser.add_argument("--gate", choices=GATE_MODES, default="human")
+    parser.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
+    args = parser.parse_args(argv)
+
+    if args.tier == "mini":
+        make_mini_tools()  # raises: not built yet
+    runs_root = args.runs_root
+    runs_root.mkdir(parents=True, exist_ok=True)
+    print("ARL Scout | tier: fixture (synthetic) | policy: RulePolicy (no LLM calls)")
+    print(f"dense_search is a hashing-vector stand-in ({STANDIN_LABEL}), not bge-small")
+
+    if args.all:
+        rows = run_all(runs_root, args.gate)
+        print("\n=== summary ===")
+        print(format_summary(rows))
+        return
+
+    passages, questions = load_fixture()
+    tools = make_fixture_tools(passages)
+    row = find_question(questions, args.qid)
+    result = run_one(row, tools, runs_root, live=True)
+    print(
+        f"exit: {result.exit_code.name} after {result.steps} steps, "
+        f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
+    )
+    gate_run(result, tools, runs_root, args.gate)
