@@ -13,3 +13,4 @@ data/cache/*
 .ruff_cache/
 .pytest_cache/
 .claude/settings.local.json
+runs/

@@ -17,42 +17,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
-import unicodedata
 from pathlib import Path
 from typing import Any
-
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 from arl.answers import read_answers
 from arl.config import DEFAULT_CONFIG_PATH, PROJECT_ROOT
 from arl.data import QUERIES_HUMAN_PATH, read_queries_jsonl
 from arl.leak import read_jsonl
 from arl.rewrite import QUERIES_AGENT_PATH, print_review, write_jsonl
+from arl.text import content_tokens, stem  # noqa: F401  (stem re-exported)
 
 LEAK_RULE_VERSION = "token_v3"
 DEV_N = 20  # the first 20 human queries were hand-reviewed: a dev set, not a test set
 # Hand-labeled leaks among the dev set's tightened rewrites (agreed with Rithika 2026-10-07).
 MANUAL_LEAKS_DEV = ("1003210_s2", "1085008_s3", "1085533_s2", "1085967_s2", "985644_s3")
-
-
-def stem(token: str) -> str:
-    """Simple plural stemming: counties->county, boxes->box, borers->borer (not 'glass')."""
-    if len(token) > 4 and token.endswith("ies"):
-        return token[:-3] + "y"
-    if len(token) > 4 and token.endswith(("sses", "shes", "ches", "xes", "zes")):
-        return token[:-2]
-    if len(token) > 3 and token.endswith("s") and not token.endswith(("ss", "us", "is")):
-        return token[:-1]
-    return token
-
-
-def content_tokens(text: str) -> set[str]:
-    """Lowercased, accent-folded, stemmed words minus stopwords and single letters."""
-    folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    words = re.findall(r"[a-z0-9]+", folded)
-    return {stem(w) for w in words if w not in ENGLISH_STOP_WORDS and (len(w) > 1 or w.isdigit())}
 
 
 def leak_tokens(question: str, answer: str, query: str) -> list[str]:
