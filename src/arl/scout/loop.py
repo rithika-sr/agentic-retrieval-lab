@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from arl.scout.dispatcher import SEARCH_TOOLS, Dispatcher, ToolResult, Verdict
 from arl.scout.drift import check_rewrite
@@ -29,7 +29,7 @@ from arl.scout.state import LedgerEntry, StateStore
 from arl.scout.toolspec import TIER_BY_DENSE_LABEL
 from arl.scout.types import Budget, Decision, Observation
 from arl.scout.untrusted import DISABLED_LABEL, scan
-from arl.scout.verifier import supported_pids, supported_pids_v2
+from arl.scout.verifier import LedgerLike, supported_pids, supported_pids_v2
 
 MAX_CITED = 3
 SNIPPET_CHARS = 200
@@ -161,9 +161,9 @@ class _Loop:
     def supported(self) -> list[str]:
         """Verifier-supported pids (at most MAX_CITED), for the configured verifier."""
         if self.verifier == "v2":
-            return supported_pids_v2(
-                self.s.question, self.s.ledger, self.s.verifiable(), limit=MAX_CITED
-            )
+            # LedgerEntry is a frozen dataclass; it has every field LedgerLike reads.
+            ledger = cast("list[LedgerLike]", self.s.ledger)
+            return supported_pids_v2(self.s.question, ledger, self.s.verifiable(), limit=MAX_CITED)
         return supported_pids(self.s.question, self.s.verifiable(), limit=MAX_CITED)
 
     def save_state(self) -> None:
@@ -243,8 +243,9 @@ class _Loop:
             if decision.tool == "read_passage" and "pids" in args
             else [args]
         )
+        tool = cast(str, decision.tool)  # a tool decision always names its tool
         for call_args in calls:
-            blocked = self.call_blocked(decision.tool)
+            blocked = self.call_blocked(tool)
             if blocked:
                 self.trace(
                     step,
@@ -259,7 +260,7 @@ class _Loop:
             self.s.tool_calls += 1
             self.s.reading = int(decision.tool == "read_passage")
             result = self.d.call(
-                decision.tool, call_args, step=step, decision=decision.kind, note=decision.note
+                tool, call_args, step=step, decision=decision.kind, note=decision.note
             )
             self.s.reading = 0
             if result.error:
@@ -270,7 +271,7 @@ class _Loop:
                     return ExitCode.REFUSED
                 continue
             self.s.denied_streak = 0
-            self.absorb(step, decision.tool, call_args, result)
+            self.absorb(step, tool, call_args, result)
         return None
 
     def absorb(self, step: int, tool: str, args: dict[str, Any], result: ToolResult) -> None:

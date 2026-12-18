@@ -2,14 +2,14 @@ Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed e
 
 # Artifact: ARL Scout
 
-The artifact is the working system in this repository: `src/arl/scout/` (code), `tests/scout/` (tests), `fixtures/scout/` (synthetic data) and the CLI `python -m arl.scout`. The exact fresh-clone route, the toolchain and the known warning are in the [README](../../../README.md) ("Run ARL Scout from a fresh clone"). The short version:
+The artifact is the working system in this repository: `src/arl/scout/` (code), `tests/scout/` (tests), `fixtures/scout/` (synthetic data) and the CLI `scout` (`python -m arl.scout` is an alias). The exact fresh-clone route, the toolchain and the known warning are in the [README](../../../README.md) ("Run ARL Scout from a fresh clone"). The short version:
 
 ```bash
 git clone https://github.com/rithika-sr/agentic-retrieval-lab.git
 cd agentic-retrieval-lab
 uv sync
 uv run pytest
-uv run python -m arl.scout --tier fixture --qid fx-q1
+uv run scout run --tier fixture --qid fx-q1
 ```
 
 The last command reaches the interactive gate and waits for `approve`, `refuse` or `defer`. It needs no data download and no API key. The fixture tier is synthetic. Its `dense_search` is a hashing stand-in, labelled `dense-standin` in the output.
@@ -24,6 +24,8 @@ The last command reaches the interactive gate and waits for `approve`, `refuse` 
 | Human gate bound to what the approver saw | `gate.py`, `cli.py` | [gates](gates.md) |
 | Untrusted-content check | `untrusted.py` | [pre-mortem](pre-mortem.md) |
 | Drift guard | `drift.py` | `tests/scout/test_scout_drift.py` |
+| Review queue, timeline, run report (2026-12-18) | `cli.py` (`scout review`, `scout show`), `runview.py` | `tests/scout/test_scout_cli_review.py` |
+| CI and type checking (2026-12-18) | `.github/workflows/ci.yml`; `[tool.mypy]` in `pyproject.toml` | the CI badge in the [README](../../../README.md) |
 
 ## What a run produces
 `runs/<run_id>/` (gitignored) holds:
@@ -33,6 +35,7 @@ The last command reaches the interactive gate and waits for `approve`, `refuse` 
 - `gate_trace.jsonl`
 - `brief.md`, only after an approval
 - `pending_proposal.json`, after a defer
+- `gate_proposal.json` and `report.md`, for runs through the `scout` CLI. These are harness records, not written through `write_brief`. `scout show <run_id>` prints the same run as a timeline.
 
 Committed copies of three such folders are in `evidence/scout/human-gate/` and `evidence/scout/recovery/`.
 

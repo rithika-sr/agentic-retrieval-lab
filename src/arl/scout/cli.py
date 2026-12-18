@@ -1,4 +1,16 @@
-"""Command line for ARL Scout.
+"""Command line for ARL Scout (console script `scout`; `python -m arl.scout` is an alias).
+
+  uv run scout run --tier fixture --qid fx-q1
+      one question; prints each step live, then the gate asks you in the terminal
+  uv run scout review
+      the review queue: every run whose proposal was deferred and not decided since
+  uv run scout review <run_id>
+      re-show a deferred proposal through the same gate and the same dispatcher checks
+  uv run scout show <run_id>
+      a readable timeline of a run from trace.jsonl and gate_trace.jsonl
+
+The flag-only form below still works and means `scout run` (added 2026-12-18; same
+behaviour as before):
 
   uv run python -m arl.scout --tier fixture --qid q1
       one question; prints each step live, then the gate asks you in the terminal
@@ -16,6 +28,8 @@ Runs are written to runs/<run_id>/ (gitignored). Nothing is written anywhere els
 from __future__ import annotations
 
 import argparse
+import hashlib
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,10 +37,23 @@ from typing import Any
 
 from arl.config import PROJECT_ROOT
 from arl.scout.dispatcher import Dispatcher
-from arl.scout.gate import ask_human, auto_decide, human_gate, render_proposal
+from arl.scout.gate import ask_human, auto_decide, fingerprint, human_gate, render_proposal
 from arl.scout.loop import RunResult, run_scout
 from arl.scout.mini import load_mini, make_split
 from arl.scout.policies import CorroboratingPolicy, RulePolicy
+from arl.scout.runview import (
+    GATE_TRACE_NAME,
+    PENDING_NAME,
+    TRACE_NAME,
+    format_queue,
+    is_pending,
+    pending_runs,
+    proposal_from_payload,
+    read_json,
+    save_gate_proposal,
+    timeline_lines,
+    write_report,
+)
 from arl.scout.tools import (
     MINI_DENSE_LABEL,
     STANDIN_LABEL,
@@ -37,7 +64,10 @@ from arl.scout.tools import (
 from arl.scout.untrusted import DISABLED_LABEL
 
 DEFAULT_RUNS_ROOT = PROJECT_ROOT / "runs"
-GATE_MODES = ("human", "auto-defer", "auto-refuse")
+# "interactive" and "human" are the same terminal gate; "human" is kept for older commands.
+GATE_MODES = ("interactive", "human", "auto-defer", "auto-refuse")
+INTERACTIVE_MODES = ("interactive", "human")
+SUBCOMMANDS = ("run", "review", "show")
 SUMMARY_COLUMNS = ("qid", "case", "exit_code", "steps", "cited_pids", "gate")
 POLICY_VERSIONS = ("v1", "v2")
 
@@ -102,7 +132,7 @@ def gate_run(
         tools, runs_root=runs_root, run_id=result.run_dir.name, trace_name="gate_trace.jsonl"
     )
     dispatcher.set_proposal(result.proposal)
-    if mode == "human":
+    if mode in INTERACTIVE_MODES:
         approval = ask_human(result.proposal, input_fn=input_fn, print_fn=print_fn)
     else:
         print_fn(render_proposal(result.proposal))
@@ -110,6 +140,26 @@ def gate_run(
     outcome = human_gate(result.proposal, approval, dispatcher)
     print_fn(f"gate: {approval.decision} by {approval.approver} -> {outcome.status}")
     return approval.decision
+
+
+def gate_and_report(
+    result: RunResult,
+    tools: dict[str, Callable[..., Any]],
+    runs_root: Path,
+    mode: str,
+    *,
+    input_fn: Callable[[str], str] = input,
+    print_fn: Callable[[str], None] = print,
+) -> str:
+    """The CLI's gate step: record the shown proposal, run the gate, write report.md.
+
+    gate_proposal.json and report.md are harness records written here, outside the
+    dispatcher; the brief itself is still written only by write_brief after approval.
+    """
+    save_gate_proposal(result.run_dir, result.proposal)
+    decision = gate_run(result, tools, runs_root, mode, input_fn=input_fn, print_fn=print_fn)
+    write_report(result.run_dir)
+    return decision
 
 
 def run_one(
@@ -165,7 +215,9 @@ def run_all(
             untrusted_check=untrusted_check,
             policy_version=policy_version,
         )
-        decision = gate_run(result, tools, runs_root, gate, input_fn=input_fn, print_fn=print_fn)
+        decision = gate_and_report(
+            result, tools, runs_root, gate, input_fn=input_fn, print_fn=print_fn
+        )
         rows.append(
             {
                 "qid": row["qid"],
@@ -188,13 +240,18 @@ def format_summary(rows: list[dict[str, Any]]) -> str:
     return "\n".join([header, rule, *body])
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="ARL Scout: bounded research agent")
+def add_run_arguments(parser: argparse.ArgumentParser) -> None:
+    """The options of `scout run` (and of the flag-only form)."""
     parser.add_argument("--tier", choices=("fixture", "mini"), default="fixture")
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--qid", help="one question, e.g. q1 or fx-q1")
     which.add_argument("--all", action="store_true", help="every question in the tier")
-    parser.add_argument("--gate", choices=GATE_MODES, default="human")
+    parser.add_argument(
+        "--gate",
+        choices=GATE_MODES,
+        default="interactive",
+        help="interactive (the terminal gate; 'human' is the same), auto-defer or auto-refuse",
+    )
     parser.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
     parser.add_argument(
         "--policy",
@@ -207,7 +264,106 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help=f"{DISABLED_LABEL} (shows the failure the check prevents)",
     )
-    args = parser.parse_args(argv)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """`scout run | review | show`."""
+    parser = argparse.ArgumentParser(prog="scout", description="ARL Scout: bounded research agent")
+    sub = parser.add_subparsers(dest="command", required=True)
+    add_run_arguments(sub.add_parser("run", help="run one question (or --all) through the gate"))
+    review = sub.add_parser("review", help="list deferred proposals, or decide one")
+    review.add_argument("run_id", nargs="?", help="the run to review; omit to list the queue")
+    review.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
+    show = sub.add_parser("show", help="print a run's timeline")
+    show.add_argument("run_id")
+    show.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Entry point for `scout` and `python -m arl.scout`.
+
+    A first argument that is not a subcommand (or -h) means `run`, so the flag-only
+    commands used before 2026-12-18 behave exactly as they did.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv or argv[0] not in (*SUBCOMMANDS, "-h", "--help"):
+        argv = ["run", *argv]
+    args = build_parser().parse_args(argv)
+    if args.command == "review":
+        if args.run_id:
+            review_run(args.run_id, args.runs_root)
+        else:
+            print(format_queue(pending_runs(args.runs_root)))
+        return
+    if args.command == "show":
+        print("\n".join(timeline_lines(run_dir_for(args.runs_root, args.run_id))))
+        return
+    run_command(args)
+
+
+def run_dir_for(runs_root: Path, run_id: str) -> Path:
+    """runs_root/run_id, refusing ids that could point elsewhere."""
+    if not run_id or run_id in {".", ".."} or "/" in run_id or "\\" in run_id:
+        raise SystemExit(f"invalid run id {run_id!r}")
+    run_dir = runs_root / run_id
+    if not run_dir.is_dir():
+        raise SystemExit(f"no run {run_id!r} under {runs_root}")
+    return run_dir
+
+
+def review_run(
+    run_id: str,
+    runs_root: Path,
+    *,
+    input_fn: Callable[[str], str] = input,
+    print_fn: Callable[[str], None] = print,
+) -> str:
+    """Decide a deferred proposal through the same gate and the same dispatcher checks.
+
+    The saved proposal is re-rendered and the decision is recorded in approvals.jsonl; an
+    approval then reaches write_brief, which re-checks everything (recorded interactive
+    approval, fingerprint, trace sha256, brief.md only). Returns the gate outcome status.
+    """
+    run_dir = run_dir_for(runs_root, run_id)
+    if not is_pending(run_dir):
+        print_fn(f"{run_id}: no pending proposal (not deferred, already decided, or briefed)")
+        return "not pending"
+    saved = read_json(run_dir / PENDING_NAME) or {}
+    proposal = proposal_from_payload(saved)
+    if fingerprint(proposal) != saved.get("fingerprint"):
+        print_fn(
+            f"DENIED: {PENDING_NAME} no longer matches the fingerprint it was saved with "
+            "(it was edited after the defer). Nothing was shown or written."
+        )
+        return "denied"
+    trace = run_dir / TRACE_NAME
+    now = hashlib.sha256(trace.read_bytes()).hexdigest() if trace.is_file() else "missing"
+    if now != proposal.trace_sha256:
+        print_fn(
+            f"WARNING: {TRACE_NAME} has changed since this proposal was saved "
+            f"(sha256 now {now[:16]}..., proposal {proposal.trace_sha256[:16]}...). "
+            "An approval will be recorded and then denied at the write boundary."
+        )
+    dispatcher = Dispatcher({}, runs_root=runs_root, run_id=run_id, trace_name=GATE_TRACE_NAME)
+    dispatcher.set_proposal(proposal)
+    approval = ask_human(proposal, input_fn=input_fn, print_fn=print_fn)
+    outcome = human_gate(proposal, approval, dispatcher)
+    print_fn(f"gate: {approval.decision} by {approval.approver} -> {outcome.status}")
+    if outcome.status == "denied":
+        if TRACE_NAME in outcome.reason:
+            print_fn(
+                f"DENIED: {TRACE_NAME} changed since this proposal was saved, so the approval "
+                f"does not cover what is on disk. No brief was written. ({outcome.reason})"
+            )
+        else:
+            print_fn(f"DENIED: {outcome.reason}. No brief was written.")
+    write_report(run_dir)
+    return outcome.status
+
+
+def run_command(args: argparse.Namespace) -> None:
+    """`scout run`: the behaviour of the original flag-only command."""
     check = not args.no_untrusted_check
 
     runs_root = args.runs_root
@@ -236,7 +392,7 @@ def main(argv: list[str] | None = None) -> None:
         f"exit: {result.exit_code.name} after {result.steps} steps, "
         f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
     )
-    gate_run(result, tools, runs_root, args.gate)
+    gate_and_report(result, tools, runs_root, args.gate)
 
 
 def run_mini_dev(
@@ -269,4 +425,4 @@ def run_mini_dev(
         f"exit: {result.exit_code.name} after {result.steps} steps, "
         f"{result.tool_calls} tool calls, {result.passages_read} passages read\n"
     )
-    gate_run(result, tools, runs_root, gate)
+    gate_and_report(result, tools, runs_root, gate)

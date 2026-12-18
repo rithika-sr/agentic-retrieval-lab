@@ -142,7 +142,9 @@ class BgeSmallIndex:
     length and the exact pid list, so a different corpus never reuses them).
     """
 
-    def __init__(self, passages: dict[str, str], config: dict[str, Any], log=print) -> None:
+    def __init__(
+        self, passages: dict[str, str], config: dict[str, Any], log: Callable[[str], None] = print
+    ) -> None:
         from arl.retrievers import dense
 
         dcfg = config["retrievers"]["dense"]
@@ -181,7 +183,9 @@ class BgeSmallIndex:
 
 
 def make_mini_tools(
-    passages: dict[str, str], config_path: Path = DEFAULT_CONFIG_PATH, log=print
+    passages: dict[str, str],
+    config_path: Path = DEFAULT_CONFIG_PATH,
+    log: Callable[[str], None] = print,
 ) -> tuple[dict[str, Callable[..., Any]], str]:
     """(the four read tools for the mini tier, device used for bge-small).
 

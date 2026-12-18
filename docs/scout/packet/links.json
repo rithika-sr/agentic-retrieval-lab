@@ -51,7 +51,10 @@
     {
       "doc": "docs/scout/packet/artifact.md",
       "target": "../../../README.md",
-      "phrase": "## Run ARL Scout from a fresh clone (fixture tier: no data, no API key)"
+      "phrase": [
+        "## Run ARL Scout from a fresh clone (fixture tier: no data, no API key)",
+        "[![CI]"
+      ]
     },
     {
       "doc": "docs/scout/packet/artifact.md",
@@ -290,6 +293,11 @@
     },
     {
       "doc": "docs/scout/packet/evidence.md",
+      "target": "../../../README.md",
+      "phrase": "## Tests, lint, types and CI"
+    },
+    {
+      "doc": "docs/scout/packet/evidence.md",
       "target": "../../../evidence/scout/2026-12-17_controlled_failure.txt",
       "phrase": [
         "P1  HOLDS",
@@ -356,6 +364,16 @@
       "phrase": [
         "differing per-query cells=0",
         "RESULT: no substantive difference; dev results are identical"
+      ]
+    },
+    {
+      "doc": "docs/scout/packet/evidence.md",
+      "target": "../../../evidence/scout/hardening/regression_check.txt",
+      "phrase": [
+        "Scout v1: 42 queries; columns identical=True; differing per-query cells=0",
+        "Scout v2: 42 queries; columns identical=True; differing per-query cells=0",
+        "PC  HOLDS",
+        "P6  HOLDS"
       ]
     },
     {
@@ -638,7 +656,7 @@
       "target": "docs/scout/CONTRACT.md",
       "phrase": [
         "Project change: the October pitch said",
-        "Success rule, set before any held-out run"
+        "Amended 2026-12-18 (hardening): a deferred proposal can be decided later with `scout review <run_id>`"
       ]
     },
     {
@@ -671,6 +689,16 @@
       "phrase": [
         "## Retention and deletion",
         "## Decisions on items found while drafting (Rithika, 2026-12-17)"
+      ]
+    },
+    {
+      "doc": "README.md",
+      "target": "evidence/scout/hardening/regression_check.txt",
+      "phrase": [
+        "Scout v1: 42 queries; columns identical=True; differing per-query cells=0",
+        "Scout v2: 42 queries; columns identical=True; differing per-query cells=0",
+        "PC  HOLDS",
+        "P6  HOLDS"
       ]
     },
     {

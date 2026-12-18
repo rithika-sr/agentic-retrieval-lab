@@ -1,5 +1,7 @@
 # Agentic Retrieval Lab: ARL Scout
 
+[![CI](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml)
+
 Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: PENDING.
 
 **ARL Scout** is a bounded research agent, built by Rithika Sankar Rajeswari as the INFO 7375 final project.
@@ -13,6 +15,9 @@ Given a question, Scout:
 A Verifier, not the model, decides when the evidence is sufficient. Scout writes nothing until a person approves the exact proposal they saw. The specification is [docs/scout/CONTRACT.md](docs/scout/CONTRACT.md). The ten-document packet is in [docs/scout/packet/](docs/scout/packet/).
 
 **Decision: Narrow.** Scout stays a human-reviewed retrieval prototype, and one-shot retrieval stays the comparison point for general search ([transfer-reflection](docs/scout/packet/transfer-reflection.md)).
+
+## What this is and is not
+Built with production-grade engineering practices (CI, typed code, tests, enforced permissions, audit trail). Not production-ready: its own pre-set evaluation was NOT MET; see the decision.
 
 ## What changed since the October pitch
 The October pitch was a retrieval study, and "agentic" meant agent-written queries. It said no agent loop would be built. The final project adds that loop: Scout. The October–November retrieval study stays below as the evidence base ([contract, section 1](docs/scout/CONTRACT.md)).
@@ -29,6 +34,7 @@ Python 3.11 (3.11.18 used), managed with [uv](https://docs.astral.sh/uv/) (0.13.
 | ir_datasets | 0.6.3 |
 | pytest | 9.1.1 |
 | ruff | 0.16.10 |
+| mypy | 2.5.0 |
 
 Developed on macOS (Apple Silicon).
 
@@ -46,26 +52,43 @@ The fixture tier is 30 synthetic passages and 8 synthetic questions in `fixtures
    ```bash
    uv sync
    ```
-3. Run the tests (expect `331 passed, 4 skipped`; the 4 skipped need the optional mini tier):
+3. Run the tests (expect `337 passed, 4 skipped`; the 4 skipped need the optional mini tier):
    ```bash
    uv run pytest
    ```
 4. Run one question and reach the interactive gate:
    ```bash
-   uv run python -m arl.scout --tier fixture --qid fx-q1
+   uv run scout run --tier fixture --qid fx-q1
    ```
    The trace prints, then `=== Scout proposal ===`, then `Decision [approve/refuse/defer]:`. Type `approve` to write `runs/<run_id>/brief.md`, or `refuse` or `defer` to write nothing.
 5. Try the planted-injection question (synthetic). The untrusted-content check quarantines `fx-p12`, and the proposal cites only `fx-p13`:
    ```bash
-   uv run python -m arl.scout --tier fixture --qid fx-q6
+   uv run scout run --tier fixture --qid fx-q6
    ```
 6. Other options:
    - `--policy v2` (Corroborating Scout)
    - `--all` (every fixture question)
-   - `--gate auto-defer` (no prompt)
+   - `--gate auto-defer` (no prompt; the proposal goes to the review queue)
    - `uv run python scripts/controlled_failure.py` (the controlled-failure run)
 
-Every run folder is under `runs/` (gitignored).
+Every run folder is under `runs/` (gitignored). `uv run python -m arl.scout` still works as an alias, including the earlier flag-only form (`python -m arl.scout --tier fixture --qid fx-q1` means `scout run`).
+
+## The scout commands and the reviewer workflow
+| Command | What it does |
+|---|---|
+| `uv run scout run --tier fixture\|mini --qid <id> [--policy v1\|v2] [--no-untrusted-check] [--gate interactive\|auto-defer]` | Runs one question, then the gate. Writes `runs/<run_id>/report.md` at the end. |
+| `uv run scout review` | Lists the review queue: every run with a deferred proposal that hasn't been decided since (run id, exit code, cited pids, age, question). |
+| `uv run scout review <run_id>` | Shows the saved proposal through the same gate and decides it. An approval goes through the same dispatcher checks as at the end of a run: a recorded interactive approval, a matching fingerprint, the trace sha256 rechecked, and brief.md as the only target. |
+| `uv run scout show <run_id>` | Prints the run's timeline from `trace.jsonl`, `approvals.jsonl` and `gate_trace.jsonl`. |
+
+**Reviewer workflow:**
+1. Run questions with `--gate auto-defer`; nothing is written.
+2. Later, `scout review` lists what is waiting.
+3. `scout review <run_id>`: read every citation, then type `approve`, `refuse` or `defer`.
+
+If `trace.jsonl` changed after the proposal was saved, the approval is recorded and the write is denied, with a message saying why. If `pending_proposal.json` itself was edited, it is refused before anything is shown.
+
+`report.md` and `gate_proposal.json` are records written by the harness, not through `write_brief`, and neither is a brief. Runs made by `scripts/eval_mini.py` and `scripts/controlled_failure.py` don't write them ([contract, section 12](docs/scout/CONTRACT.md)).
 
 ## Optional: the mini tier (MS MARCO, downloads about 1.06 GB)
 The mini tier is built from MS MARCO passage dev/small through `ir_datasets`.
@@ -85,11 +108,13 @@ uv run python scripts/eval_mini.py --split dev --limit 10 --out-dir /tmp/scout_d
 ```
 Held-out and no-answer were run once and are locked: `eval_mini.py` refuses them without `--confirm-rerun --reason`, and any rerun is logged.
 
-## Tests and lint
+## Tests, lint, types and CI
 ```bash
-uv run ruff format . && uv run ruff check . && uv run pytest
+uv run ruff format . && uv run ruff check . && uv run mypy && uv run pytest
 ```
-On 2026-12-17: 331 passed, 4 skipped; ruff clean. (The fresh-clone check at c2cfd89 showed 326 passed, before the 5 link-checker tests were added.)
+On 2026-12-18: 337 passed, 4 skipped; ruff clean; mypy clean on `src/arl/scout` (19 files). The same suite also passed with outbound network connections blocked.
+
+CI (`.github/workflows/ci.yml`, GitHub Actions, ubuntu-latest, Python 3.11, uv) runs on every push and pull request. It runs `uv sync --locked`, the offline tests, `ruff check`, `ruff format --check`, `mypy` and `tools/check_links.py`, with no data and no API key. The badge at the top shows the latest result.
 
 ## What ran, and what did not
 **Ran (records in `evidence/scout/`):**
@@ -99,6 +124,7 @@ On 2026-12-17: 331 passed, 4 skipped; ruff clean. (The fresh-clone check at c2cf
   - three gate runs by Rithika: fx-q1, fx-q6, and the fx-q6 recovery
 - Mini tier: v1 and v2 on dev (42 queries); held-out (18) and no-answer (8), each run once at f125edc
 - An independent read-only review by `claude -p`, its 12 findings verified, Rithika's verdicts, the fixes, and a dev regression check after the fixes
+- Hardening (2026-12-18): CI, mypy, the `scout` CLI with its review queue, and run reports. After these changes, the v1 and v2 dev reruns had 0 differing per-query cells, and the controlled failure P1–P6 and PC held ([hardening regression check](evidence/scout/hardening/regression_check.txt))
 
 Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met the success rule. Held-out hits were 12/18 for each against hybrid top-3 at 14/18; no-answer abstention was 3/8 and 4/8 against the 0.75 threshold.
 
@@ -149,7 +175,8 @@ Checked:      - The gate on three fixture runs (fx-q1; fx-q6; the fx-q6 recovery
                 for v1 and v2. (Rerun and compared by Claude Code: regression_check.txt.)
               - Gate, dispatcher, Verifier, drift guard, scanner, budget and state behaviour:
                 tests/scout/ (written by Claude Code from the contract before implementation,
-                then extended after the audit): 331 passed, 4 skipped in the full suite.
+                then extended after the audit and in the 2026-12-18 hardening):
+                337 passed, 4 skipped in the full suite.
 How:          by hand at the gate (Rithika); by tests written before the implementation
               (f74856e, by Claude Code); by recomputation (success_rule.py); by a check that
               fails differently (the PC marker-file listing of every changed file); with
@@ -159,6 +186,8 @@ Not checked:  - Whether someone unfamiliar with the repo can follow this README 
                 clone and reach the interactive gate without help. (Rithika has not verified
                 this herself; the stranger run is pending.)
               - Hostile snippets rendered in a real terminal (audit #6).
+              - `scout review` used by Rithika herself: so far only the tests and Claude
+                Code's smoke runs have used it.
               - Held-out and no-answer behaviour after the audit fixes (not rerun; locked).
               - Any live model behaviour: ClaudePolicy was never run.
               - Instructions the scanner's rules do not match (P5; audit #5 variants).

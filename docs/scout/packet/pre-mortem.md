@@ -38,7 +38,7 @@ The owner of every row is Rithika.
 | Runaway loop (F3) | budget counters | `ABSTAIN_BUDGET` | none observed beyond the budget |
 | Write outside the run, or over the run's own records (F4) | dispatcher write boundary | DENIED; only `brief.md` | `approvals.jsonl` is a plain local file. This does not defend against a process that can already write into the run folder (audit #2). |
 | Drifting rewrite (F5) | drift guard | REJECTED | A rewrite identical to the query is accepted (audit #7, qid 96379). |
-| Stale approval (F6) | fingerprint; trace sha256 recheck | DENIED | No CLI path approves a pending proposal later, so the mismatch is exercised only by unit tests (audit #4). |
+| Stale approval (F6) | fingerprint; trace sha256 recheck | DENIED | Since 2026-12-18, `scout review` approves a pending proposal later, and a test shows that an edited trace is DENIED end to end (audit #4). No time-based expiry. |
 | Stale state | versioned `state.json` | stale version rejected (`test_t11_stale_version_is_rejected`) | — |
 | Duplicate action | `brief.md` is never overwritten | a second write is DENIED | — |
 | Privacy exposure | data boundary; `.gitignore`; the committed-text check run while drafting this packet | MS MARCO text and personal data are never committed | Five short MS MARCO query strings had been committed. They were replaced with query ids in current files, but git history still contains them ([data-boundary](data-boundary.md), decision 1). |

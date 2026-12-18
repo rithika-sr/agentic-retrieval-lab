@@ -19,7 +19,7 @@ import heapq
 import json
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -222,7 +222,7 @@ def load_mini(mini_dir: Path = MINI_DIR) -> tuple[dict[str, str], list[dict[str,
     return passages, queries
 
 
-def iter_limited(items: Iterable[tuple[str, str]], limit: int | None):
+def iter_limited(items: Iterable[tuple[str, str]], limit: int | None) -> Iterator[tuple[str, str]]:
     """The first `limit` items (all when None): for small test builds."""
     for i, item in enumerate(items):
         if limit is not None and i >= limit:

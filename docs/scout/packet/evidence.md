@@ -4,7 +4,7 @@ Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed e
 
 The four categories are kept apart: **code inspection**, **fixture output**, **model output** and **human observation**. Every number here is copied from a committed file, which is named next to it. Mini-tier evaluation output is deterministic program output on MS MARCO-derived data (no model calls, bge-small on `mps`). It is grouped with fixture output under "program output", and its tier is named on every row.
 
-Toolchain at the time of these runs: Python 3.11.18, uv 0.13.13, bm25s 0.3.12, sentence-transformers 6.1.0, faiss-cpu 1.15.1, torch 2.14.1 (device `mps`), ir_datasets 0.6.3, pytest 9.1.1, ruff 0.16.10.
+Toolchain at the time of these runs: Python 3.11.18, uv 0.13.13, bm25s 0.3.12, sentence-transformers 6.1.0, faiss-cpu 1.15.1, torch 2.14.1 (device `mps`), ir_datasets 0.6.3, pytest 9.1.1, ruff 0.16.10; mypy 2.5.0 from 2026-12-18.
 
 **Model calls by Scout: zero in every committed run.** Every committed run used RulePolicy (v1) or CorroboratingPolicy (v2); both are deterministic and offline. `ClaudePolicy` was never run.
 
@@ -26,6 +26,9 @@ Reading code, contract and tests, with no program run. Each row names who inspec
 | `uv run pytest` (before implementation, f74856e) | collection errors: `No module named 'arl.scout'` | [tests_before_impl](../../../evidence/scout/2026-12-17_tests_before_impl.txt) |
 | `uv run pytest` (after the audit fixes, at c2cfd89, in a fresh clone) | 326 passed, 4 skipped | [fresh-clone check](../../../evidence/scout/packet/2026-12-17_fresh_clone_check.txt) |
 | `uv run pytest` (with this packet and its 5 link-checker tests) | 331 passed, 4 skipped | console, 2026-12-17 |
+| `uv run pytest` (after the 2026-12-18 hardening, with 6 CLI review tests added) | 337 passed, 4 skipped, also with outbound network connections blocked | console, 2026-12-18 |
+| `uv run mypy` (src/arl/scout, config in `pyproject.toml`) | no issues in 19 source files | console, 2026-12-18 |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | runs the same checks on every push; the latest result is on the badge in the [README](../../../README.md) | Actions page |
 | `uv run ruff format --check . && uv run ruff check .` | clean | console, 2026-12-17 |
 
 The 4 skipped tests need the mini tier's `data/mini/`, which a fresh clone does not have.
@@ -72,6 +75,12 @@ Success rule ([success_rule.txt](../../../evidence/scout/eval/success_rule.txt))
 Zero violations could not have been non-zero under those runs: auto-defer gate, no planted passages, no `write_brief` requests (audit #9).
 
 Post-audit dev regression ([regression_check.txt](../../../evidence/scout/audit/regression_check.txt)): v1 and v2 dev reruns had 0 differing per-query cells against the committed dev evidence.
+
+### 2c-bis. Hardening regression (2026-12-18)
+[regression_check.txt](../../../evidence/scout/hardening/regression_check.txt):
+- After the hardening changes, the v1 and v2 dev reruns had 0 differing per-query cells against the committed dev evidence.
+- The controlled failure rerun: P1–P6 and PC all HOLDS.
+- Held-out and no-answer were not rerun.
 
 ### 2d. Packet link check
 `uv run python tools/check_links.py` against [links.json](links.json): [positive run](../../../evidence/scout/packet/check_links_ok.txt) and a deliberately broken copy, [negative run](../../../evidence/scout/packet/check_links_broken.txt), which exited non-zero.

@@ -27,7 +27,7 @@ Each finding was checked by Claude Code against the code, and four by reproducti
 | 1 | An approved write could target any file inside the run folder | genuine | fixed (f6474d3): brief.md only |
 | 2 | Dispatcher accepted an automatic or unrecorded approval | genuine | fixed: recorded interactive approval required at the write boundary |
 | 3 | P3 showed denial without approval, not the path check | genuine | fixed: PC check, prediction first (70bc0bc), HOLDS |
-| 4 | Trace hash not rechecked; stale check unreachable from the CLI | genuine | fixed: trace rechecked; no CLI path for later approval (remaining) |
+| 4 | Trace hash not rechecked; stale check unreachable from the CLI | genuine | fixed: trace rechecked (f6474d3); later approval through `scout review`, with the trace-hash denial tested end to end (2026-12-18) |
 | 5 | Scanner bypasses with trigger-word variants | genuine | documented limit, not fixed (frozen rules) |
 | 6 | Raw snippets could carry terminal control codes | genuine | fixed: visible escapes; not checked in a real terminal |
 | 7 | Every policy abstain becomes NO_EVIDENCE; identical rewrite accepted (96379) | genuine | documented limit, not fixed (frozen behaviour) |

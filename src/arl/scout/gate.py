@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from arl.scout.exits import ExitCode
 from arl.scout.trace import to_jsonable
@@ -83,9 +83,9 @@ class GateOutcome:
     reason: str = ""
 
 
-def proposal_payload(proposal: Proposal) -> dict:
+def proposal_payload(proposal: Proposal) -> dict[str, Any]:
     """The fingerprinted fields only, as plain JSON types (run_info only when present)."""
-    payload = {
+    payload: dict[str, Any] = {
         "question": proposal.question,
         "final_query": proposal.final_query,
         "cited": [{"pid": c.pid, "snippet": c.snippet} for c in proposal.cited],

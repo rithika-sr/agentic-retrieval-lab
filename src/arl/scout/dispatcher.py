@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from arl.scout.gate import (
     AUTO_APPROVER,
@@ -186,7 +186,8 @@ class Dispatcher:
                 return ToolResult(Verdict.DENIED, reason=reason)
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(render_brief(self.proposal))
+                # _write_target returns a target only when a proposal is set.
+                target.write_text(render_brief(cast(Proposal, self.proposal)))
             except OSError as exc:
                 return ToolResult(Verdict.ALLOWED, reason="write failed", error=str(exc))
             return ToolResult(Verdict.ALLOWED, value=str(target))
