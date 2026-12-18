@@ -193,3 +193,7 @@ _Organized by Claude from Rithika's notes; content is Rithika's._
   Record: `evidence/scout/audit/FINDINGS.md`, finding #1 (40be9f3; verdict 8a5ee91; fix f6474d3).
 - After the audit fixes, the dev comparison had zero differing result cells for both versions. That gave me a regression check for the fixes. The original held-out evidence stays tied to `f125edc`.
   Record: `evidence/scout/audit/regression_check.txt` (f6474d3); `evidence/scout/eval/heldout_run_log.md` (0f485d6).
+
+## 2026-12-18 — scout review with real history
+
+My first real use of scout review showed about 280 pending entries, oldest first, because every evaluation and controlled-failure run had auto-deferred. My own run was the last line. After I approved it, its pending_proposal.json stayed in the folder. The tests had checked that the queue lists pending runs, but not what it is like to use with real history. Fixed by newest-first ordering, a default limit, hiding script runs, and treating a run as pending only while its last decision is defer.

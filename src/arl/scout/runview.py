@@ -33,6 +33,8 @@ from arl.scout.trace import to_jsonable
 TRACE_NAME = "trace.jsonl"
 GATE_TRACE_NAME = "gate_trace.jsonl"
 GATE_PROPOSAL_NAME = "gate_proposal.json"
+CLI_ORIGIN = "scout-cli"  # written into gate_proposal.json by the scout CLI (2026-12-18)
+DEFAULT_QUEUE_LIMIT = 20
 REPORT_NAME = "report.md"
 BRIEF_NAME = "brief.md"
 
@@ -68,12 +70,14 @@ def proposal_from_payload(data: dict[str, Any]) -> Proposal:
     )
 
 
-def save_gate_proposal(run_dir: Path, proposal: Proposal) -> Path:
-    """Record the proposal the gate showed (payload, fingerprint, time) as a harness file."""
+def save_gate_proposal(run_dir: Path, proposal: Proposal, origin: str = CLI_ORIGIN) -> Path:
+    """Record the proposal the gate showed (payload, fingerprint, time, origin) as a harness
+    file. `origin` says which harness made the run; the review queue uses it."""
     path = run_dir / GATE_PROPOSAL_NAME
     record = proposal_payload(proposal) | {
         "fingerprint": fingerprint(proposal),
         "created_at": to_jsonable(proposal.created_at),
+        "origin": origin,
     }
     path.write_text(json.dumps(record, indent=2) + "\n")
     return path
@@ -91,28 +95,56 @@ class PendingRun:
     exit_code: str
     cited: list[str]
     created_at: datetime | None
+    tier: str = "unknown"  # fixture or mini
+    origin: str = "script"  # scout-cli, or script (eval_mini.py, controlled_failure.py)
 
 
 def is_pending(run_dir: Path) -> bool:
-    """pending_proposal.json exists, no brief.md was written, and the last gate decision on
-    that proposal was a defer (a later refuse or approve takes it off the queue)."""
-    pending = read_json(run_dir / PENDING_NAME)
-    if pending is None or (run_dir / BRIEF_NAME).exists():
+    """A run is pending only while the LAST decision in its approvals.jsonl is a defer.
+
+    pending_proposal.json must exist (it is what review shows) and no brief.md may exist.
+    After an approve or refuse the run leaves the queue; pending_proposal.json is kept as
+    part of the audit record, never deleted.
+    """
+    if not (run_dir / PENDING_NAME).is_file() or (run_dir / BRIEF_NAME).exists():
         return False
-    decisions = [
-        a
-        for a in read_jsonl(run_dir / APPROVALS_NAME)
-        if a.get("fingerprint") == pending.get("fingerprint")
-    ]
+    decisions = read_jsonl(run_dir / APPROVALS_NAME)
     return bool(decisions) and decisions[-1].get("decision") == "defer"
 
 
+def run_origin(run_dir: Path) -> str:
+    """scout-cli or script.
+
+    The scout CLI writes gate_proposal.json, with "origin": "scout-cli" since 2026-12-18
+    (gate_proposal.json files from earlier on 2026-12-18 have no origin field and were
+    also written only by the CLI). eval_mini.py and controlled_failure.py call gate_run
+    directly and never write gate_proposal.json; their older runs are also recognised by
+    the run-id naming of eval_mini.py (`_eval`). Runs from before 2026-12-18 with no
+    gate_proposal.json are counted as script runs.
+    """
+    if "_eval" in run_dir.name:
+        return "script"
+    shown = read_json(run_dir / GATE_PROPOSAL_NAME)
+    if shown is None:
+        return "script"
+    return str(shown.get("origin", CLI_ORIGIN))
+
+
+def run_tier(run_dir: Path, data: dict[str, Any]) -> str:
+    """fixture or mini, from the saved run_info; falls back to the qid in the run id."""
+    tier = str((data.get("run_info") or {}).get("tier", ""))
+    for name in ("fixture", "mini"):
+        if tier.startswith(name):
+            return name
+    return "fixture" if "_fx-" in run_dir.name else "mini"
+
+
 def pending_runs(runs_root: Path) -> list[PendingRun]:
-    """Every pending run under runs_root, oldest first."""
+    """Every pending run under runs_root, newest first."""
     out: list[PendingRun] = []
     if not runs_root.is_dir():
         return out
-    for run_dir in sorted(p for p in runs_root.iterdir() if p.is_dir()):
+    for run_dir in (p for p in runs_root.iterdir() if p.is_dir()):
         if not is_pending(run_dir):
             continue
         data = read_json(run_dir / PENDING_NAME) or {}
@@ -124,9 +156,55 @@ def pending_runs(runs_root: Path) -> list[PendingRun]:
                 exit_code=str(data.get("exit_code", "")),
                 cited=[str(c.get("pid")) for c in data.get("cited", [])],
                 created_at=datetime.fromisoformat(created) if created else None,
+                tier=run_tier(run_dir, data),
+                origin=run_origin(run_dir),
             )
         )
-    return sorted(out, key=lambda r: r.created_at or datetime.min.replace(tzinfo=UTC))
+    oldest = datetime.min.replace(tzinfo=UTC)
+    return sorted(out, key=lambda r: (r.created_at or oldest, r.run_id), reverse=True)
+
+
+@dataclass(frozen=True)
+class QueueView:
+    """What `scout review` prints: the shown rows and what was left out."""
+
+    rows: list[PendingRun]
+    total: int  # pending runs that pass the filters
+    hidden_scripts: int
+    hidden_other_tier: int
+
+
+def queue_view(
+    runs: list[PendingRun],
+    *,
+    limit: int | None = DEFAULT_QUEUE_LIMIT,
+    include_scripts: bool = False,
+    tier: str | None = None,
+) -> QueueView:
+    """Filter (script runs, tier) and cut to `limit` (None = all), keeping newest first."""
+    kept = runs
+    hidden_scripts = 0
+    if not include_scripts:
+        hidden_scripts = sum(r.origin != CLI_ORIGIN for r in kept)
+        kept = [r for r in kept if r.origin == CLI_ORIGIN]
+    hidden_tier = 0
+    if tier:
+        hidden_tier = sum(r.tier != tier for r in kept)
+        kept = [r for r in kept if r.tier == tier]
+    shown = kept if limit is None else kept[:limit]
+    return QueueView(shown, len(kept), hidden_scripts, hidden_tier)
+
+
+def format_view(view: QueueView, now: datetime | None = None) -> str:
+    """The queue table followed by one line on what was left out."""
+    lines = [format_queue(view.rows, now)]
+    if len(view.rows) < view.total:
+        lines.append(f"showing {len(view.rows)} of {view.total} (use --all or --limit N)")
+    if view.hidden_scripts:
+        lines.append(f"{view.hidden_scripts} script runs hidden (use --include-scripts)")
+    if view.hidden_other_tier:
+        lines.append(f"{view.hidden_other_tier} runs from the other tier hidden (--tier)")
+    return "\n".join(lines)
 
 
 def format_age(created_at: datetime | None, now: datetime | None = None) -> str:
@@ -148,7 +226,7 @@ def format_queue(rows: list[PendingRun], now: datetime | None = None) -> str:
     """The review queue as a fixed-width table."""
     if not rows:
         return "No pending proposals."
-    table = [("run_id", "exit_code", "cited", "age", "question")]
+    table = [("run_id", "exit_code", "cited", "age", "question")]  # newest first
     for r in rows:
         cited = ",".join(r.cited) or "-"
         table.append((r.run_id, r.exit_code, cited, format_age(r.created_at, now), r.question))

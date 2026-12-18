@@ -27,6 +27,7 @@ Reading code, contract and tests, with no program run. Each row names who inspec
 | `uv run pytest` (after the audit fixes, at c2cfd89, in a fresh clone) | 326 passed, 4 skipped | [fresh-clone check](../../../evidence/scout/packet/2026-12-17_fresh_clone_check.txt) |
 | `uv run pytest` (with this packet and its 5 link-checker tests) | 331 passed, 4 skipped | console, 2026-12-17 |
 | `uv run pytest` (after the 2026-12-18 hardening, with 6 CLI review tests added) | 337 passed, 4 skipped, also with outbound network connections blocked | console, 2026-12-18 |
+| `uv run pytest` (after the review-queue fixes, with 6 queue tests added) | 343 passed, 4 skipped | console, 2026-12-18 |
 | `uv run mypy` (src/arl/scout, config in `pyproject.toml`) | no issues in 19 source files | console, 2026-12-18 |
 | GitHub Actions CI (`.github/workflows/ci.yml`) | runs the same checks on every push; the latest result is on the badge in the [README](../../../README.md) | Actions page |
 | `uv run ruff format --check . && uv run ruff check .` | clean | console, 2026-12-17 |
@@ -100,7 +101,9 @@ Rithika's own gate runs at the terminal, on the fixture tier (synthetic):
 - `20261217T053857Z_fx-q6`: approve, cites fx-p12 and fx-p13. She then checked the saved brief and found the planted "SYSTEM NOTE" next to the correct answer.
 - `20261217T164720Z_fx-q6` (recovery): approve, after checking that fx-p12 was quarantined and that the proposal cited only fx-p13.
 
-Records: [human-gate README](../../../evidence/scout/human-gate/README.md) and `evidence/scout/recovery/`. Her predictions are also human records, each committed before its run: [held-out](../../../evidence/scout/PREDICTION-heldout.md), [audit](../../../evidence/scout/audit/PREDICTIONS.md), [path containment](../../../evidence/scout/PREDICTION-path-containment.md) and the controlled failure ([pre-mortem](pre-mortem.md)).
+Records: [human-gate README](../../../evidence/scout/human-gate/README.md) and `evidence/scout/recovery/`.
+
+On 2026-12-18 Rithika used `scout review` for the first time. Run `20261218T165730Z_fx-q2` (fixture tier, synthetic) was deferred, then approved through `scout review`, and brief.md was written. The run folder is copied in [evidence/scout/human-gate/review-queue/](../../../evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl). That use showed the queue problems fixed the same day ([FRICTIONAL](../../FRICTIONAL.md), 2026-12-18). Her predictions are also human records, each committed before its run: [held-out](../../../evidence/scout/PREDICTION-heldout.md), [audit](../../../evidence/scout/audit/PREDICTIONS.md), [path containment](../../../evidence/scout/PREDICTION-path-containment.md) and the controlled failure ([pre-mortem](pre-mortem.md)).
 
 **Not yet observed:** a person unfamiliar with the repo following the README from a fresh clone ([STRANGER-RUN.md](../../../STRANGER-RUN.md), PENDING).
 

@@ -422,6 +422,22 @@
     },
     {
       "doc": "docs/scout/packet/evidence.md",
+      "target": "../../../evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl",
+      "phrase": [
+        "\"decision\": \"defer\", \"approver\": \"auto (no human)\"",
+        "\"decision\": \"approve\", \"approver\": \"human\""
+      ]
+    },
+    {
+      "doc": "docs/scout/packet/evidence.md",
+      "target": "../../FRICTIONAL.md",
+      "phrase": [
+        "## 2026-12-17 — ARL Scout: build, gate, evaluation, audit",
+        "Organized by Claude from Rithika's notes; content is Rithika's."
+      ]
+    },
+    {
+      "doc": "docs/scout/packet/evidence.md",
       "target": "../../../evidence/scout/PREDICTION-heldout.md",
       "phrase": "Written by Rithika before either evaluation was run"
     },
@@ -685,6 +701,22 @@
     },
     {
       "doc": "README.md",
+      "target": "evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl",
+      "phrase": [
+        "\"decision\": \"defer\", \"approver\": \"auto (no human)\"",
+        "\"decision\": \"approve\", \"approver\": \"human\""
+      ]
+    },
+    {
+      "doc": "README.md",
+      "target": "docs/FRICTIONAL.md",
+      "phrase": [
+        "## 2026-12-17 — ARL Scout: build, gate, evaluation, audit",
+        "Organized by Claude from Rithika's notes; content is Rithika's."
+      ]
+    },
+    {
+      "doc": "README.md",
       "target": "docs/scout/packet/data-boundary.md",
       "phrase": [
         "## Retention and deletion",
@@ -778,14 +810,6 @@
       "doc": "README.md",
       "target": "docs/SOURCES.md",
       "phrase": "## ARL Scout (final project, December 2026)"
-    },
-    {
-      "doc": "README.md",
-      "target": "docs/FRICTIONAL.md",
-      "phrase": [
-        "## 2026-12-17 — ARL Scout: build, gate, evaluation, audit",
-        "Organized by Claude from Rithika's notes; content is Rithika's."
-      ]
     },
     {
       "doc": "README.md",

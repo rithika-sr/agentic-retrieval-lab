@@ -2,8 +2,9 @@
 
   uv run scout run --tier fixture --qid fx-q1
       one question; prints each step live, then the gate asks you in the terminal
-  uv run scout review
-      the review queue: every run whose proposal was deferred and not decided since
+  uv run scout review [--all | --limit N] [--include-scripts] [--tier fixture|mini]
+      the review queue, newest first (20 by default): runs whose last gate decision is a
+      defer; runs made by the evaluation and controlled-failure scripts are hidden
   uv run scout review <run_id>
       re-show a deferred proposal through the same gate and the same dispatcher checks
   uv run scout show <run_id>
@@ -42,13 +43,15 @@ from arl.scout.loop import RunResult, run_scout
 from arl.scout.mini import load_mini, make_split
 from arl.scout.policies import CorroboratingPolicy, RulePolicy
 from arl.scout.runview import (
+    DEFAULT_QUEUE_LIMIT,
     GATE_TRACE_NAME,
     PENDING_NAME,
     TRACE_NAME,
-    format_queue,
+    format_view,
     is_pending,
     pending_runs,
     proposal_from_payload,
+    queue_view,
     read_json,
     save_gate_proposal,
     timeline_lines,
@@ -274,6 +277,20 @@ def build_parser() -> argparse.ArgumentParser:
     review = sub.add_parser("review", help="list deferred proposals, or decide one")
     review.add_argument("run_id", nargs="?", help="the run to review; omit to list the queue")
     review.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
+    size = review.add_mutually_exclusive_group()
+    size.add_argument("--all", action="store_true", help="list every pending run")
+    size.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_QUEUE_LIMIT,
+        help=f"list at most N runs, newest first (default {DEFAULT_QUEUE_LIMIT})",
+    )
+    review.add_argument(
+        "--include-scripts",
+        action="store_true",
+        help="also list runs made by eval_mini.py and controlled_failure.py",
+    )
+    review.add_argument("--tier", choices=("fixture", "mini"), help="only runs of this tier")
     show = sub.add_parser("show", help="print a run's timeline")
     show.add_argument("run_id")
     show.add_argument("--runs-root", type=Path, default=DEFAULT_RUNS_ROOT)
@@ -294,7 +311,15 @@ def main(argv: list[str] | None = None) -> None:
         if args.run_id:
             review_run(args.run_id, args.runs_root)
         else:
-            print(format_queue(pending_runs(args.runs_root)))
+            if not args.all and args.limit < 1:
+                raise SystemExit("--limit must be at least 1")
+            view = queue_view(
+                pending_runs(args.runs_root),
+                limit=None if args.all else args.limit,
+                include_scripts=args.include_scripts,
+                tier=args.tier,
+            )
+            print(format_view(view))
         return
     if args.command == "show":
         print("\n".join(timeline_lines(run_dir_for(args.runs_root, args.run_id))))

@@ -1,4 +1,4 @@
-Packet link check, positive run on docs/scout/packet/links.json (2026-12-18, Claude Code).
+Packet link check, positive run on docs/scout/packet/links.json (2026-12-18, Claude Code, after the review-queue fixes).
 $ uv run python tools/check_links.py
 manifest: docs/scout/packet/links.json
 OK    docs/scout/packet/action-surface-map.md -> ../CONTRACT.md: contains ['## 3. Tools', '## 4. Permission policy (enforced in code)']
@@ -53,6 +53,8 @@ OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/packet/check_link
 OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/audit/reviewer_output_2026-12-17.txt: contains ['claude --version: 2.1.332', '--disallowedTools "Bash,Edit,Write"', 'Exit status: 0']
 OK    docs/scout/packet/evidence.md -> audit-note.md: contains ['## 1. Predictions before the critique', '## 4. Gap Account']
 OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/human-gate/README.md: contains ['**Why I approved `fx-q6` (Rithika, in my words)**', '| `20261217T053857Z_fx-q6` | year the Eiffel Tower was completed | approve | fx-p12, fx-p13 |']
+OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl: contains ['"decision": "defer", "approver": "auto (no human)"', '"decision": "approve", "approver": "human"']
+OK    docs/scout/packet/evidence.md -> ../../FRICTIONAL.md: contains ['## 2026-12-17 — ARL Scout: build, gate, evaluation, audit', "Organized by Claude from Rithika's notes; content is Rithika's."]
 OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/PREDICTION-heldout.md: contains ['Written by Rithika before either evaluation was run']
 OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/audit/PREDICTIONS.md: contains ['Written by Rithika before the independent read-only audit of ARL Scout was run']
 OK    docs/scout/packet/evidence.md -> ../../../evidence/scout/PREDICTION-path-containment.md: contains ['before the supplementary check in scripts/controlled_failure.py was written or run']
@@ -87,6 +89,8 @@ OK    docs/scout/packet/transfer-reflection.md -> ../../../evidence/scout/human-
 OK    README.md -> docs/scout/CONTRACT.md: contains ['Project change: the October pitch said', 'Amended 2026-12-18 (hardening): a deferred proposal can be decided later with `scout review <run_id>`']
 OK    README.md -> docs/scout/packet/: directory contains ['brief.md', 'data-boundary.md', 'action-surface-map.md', 'plan.md', 'gates.md', 'pre-mortem.md', 'evidence.md', 'artifact.md', 'audit-note.md', 'transfer-reflection.md']
 OK    README.md -> docs/scout/packet/transfer-reflection.md: contains ['## Decision: Narrow', "## The driver's seat"]
+OK    README.md -> evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl: contains ['"decision": "defer", "approver": "auto (no human)"', '"decision": "approve", "approver": "human"']
+OK    README.md -> docs/FRICTIONAL.md: contains ['## 2026-12-17 — ARL Scout: build, gate, evaluation, audit', "Organized by Claude from Rithika's notes; content is Rithika's."]
 OK    README.md -> docs/scout/packet/data-boundary.md: contains ['## Retention and deletion', '## Decisions on items found while drafting (Rithika, 2026-12-17)']
 OK    README.md -> evidence/scout/hardening/regression_check.txt: contains ['Scout v1: 42 queries; columns identical=True; differing per-query cells=0', 'Scout v2: 42 queries; columns identical=True; differing per-query cells=0', 'PC  HOLDS', 'P6  HOLDS']
 OK    README.md -> docs/scout/packet/evidence.md: contains ['## 3. Model output', '## 4. Human observation', '### 2c.']
@@ -100,7 +104,6 @@ OK    README.md -> docs/scout/packet/pre-mortem.md: contains ['## 2. Controlled-
 OK    README.md -> docs/scout/packet/artifact.md: contains ['## Where the agentic parts live']
 OK    README.md -> docs/scout/packet/audit-note.md: contains ['## 1. Predictions before the critique', '## 4. Gap Account']
 OK    README.md -> docs/SOURCES.md: contains ['## ARL Scout (final project, December 2026)']
-OK    README.md -> docs/FRICTIONAL.md: contains ['## 2026-12-17 — ARL Scout: build, gate, evaluation, audit', "Organized by Claude from Rithika's notes; content is Rithika's."]
 OK    README.md -> results/m2/2026-11-23_bm25_subcorpus/: directory contains ['metrics.json']
 OK    README.md -> results/m2/2026-11-23_dense_bge-small-en-v1.5/: directory contains ['metrics.json']
 OK    README.md -> results/m2/2026-11-23_dense_e5-small-v2/: directory contains ['metrics.json']
@@ -128,6 +131,5 @@ OK    commit 8a5ee91: subject contains 'Audit: my verdicts on the 12 findings'
 OK    commit 70bc0bc: subject contains 'Prediction for path containment, before the check'
 OK    commit f6474d3: subject contains 'Audit fixes: brief.md-only writes'
 OK    commit c2cfd89: subject contains 'Audit: resolution of each finding'
-links listed: 107; commits listed: 20; web links not opened: 3; failures: 0
+links listed: 110; commits listed: 20; web links not opened: 3; failures: 0
 RESULT: PASS
-exit status: 0
