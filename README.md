@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml)
 
-Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: 2026-12-20.
-
 **ARL Scout** is a bounded research agent, built by Rithika Sankar Rajeswari as the INFO 7375 final project.
 
 Given a question, Scout:
