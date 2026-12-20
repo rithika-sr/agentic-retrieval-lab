@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/rithika-sr/agentic-retrieval-lab/actions/workflows/ci.yml)
 
-Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: PENDING.
+Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: 2026-12-20.
 
 **ARL Scout** is a bounded research agent, built by Rithika Sankar Rajeswari as the INFO 7375 final project.
 
@@ -129,6 +129,7 @@ CI (`.github/workflows/ci.yml`, GitHub Actions, ubuntu-latest, Python 3.11, uv) 
 - Mini tier: v1 and v2 on dev (42 queries); held-out (18) and no-answer (8), each run once at f125edc
 - An independent read-only review by `claude -p`, its 12 findings verified, Rithika's verdicts, the fixes, and a dev regression check after the fixes
 - Hardening (2026-12-18): CI, mypy, the `scout` CLI with its review queue, and run reports. After these changes, the v1 and v2 dev reruns had 0 differing per-query cells, and the controlled failure P1–P6 and PC held ([hardening regression check](evidence/scout/hardening/regression_check.txt))
+- Stranger run (2026-12-20): Sreevarshan Sathiyamurthy, on his own MacBook Pro, from a zip of the repo, following my step-by-step instructions that use the README's commands. He reached the gate twice and found one test that failed outside a git checkout, now fixed ([STRANGER-RUN.md](STRANGER-RUN.md)).
 
 Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met the success rule. Held-out hits were 12/18 for each against hybrid top-3 at 14/18; no-answer abstention was 3/8 and 4/8 against the 0.75 threshold.
 
@@ -136,7 +137,6 @@ Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met th
 - `ClaudePolicy`: Scout made zero Claude calls in every committed run.
 - The full 200k-subcorpus tier for Scout.
 - A held-out rerun after the audit fixes (locked; retrieval unchanged).
-- The stranger run ([STRANGER-RUN.md](STRANGER-RUN.md), planned 2026-12-19).
 - The demo recording.
 
 ## Known warnings
@@ -180,6 +180,10 @@ Checked:      - The gate on three fixture runs (fx-q1; fx-q6; the fx-q6 recovery
               - `scout review` used by Rithika herself: run 20261218T165730Z_fx-q2, deferred,
                 then approved through `scout review`; the brief was written. (Rithika, at the
                 terminal: evidence/scout/human-gate/review-queue/.)
+              - That someone unfamiliar with the repo can reach the interactive gate:
+                Sreevarshan Sathiyamurthy did, on his own machine, from a zip, following
+                my instructions that use the README's commands. He found one test that
+                failed outside git, now fixed. (His recording: STRANGER-RUN.md.)
               - Gate, dispatcher, Verifier, drift guard, scanner, budget and state behaviour:
                 tests/scout/ (written by Claude Code from the contract before implementation,
                 then extended after the audit and in the 2026-12-18 hardening):
@@ -189,10 +193,7 @@ How:          by hand at the gate (Rithika); by tests written before the impleme
               fails differently (the PC marker-file listing of every changed file); with
               Claude's help: Claude Code ran the evaluations, the reproductions and the
               regression check, and drafted this packet.
-Not checked:  - Whether someone unfamiliar with the repo can follow this README from a fresh
-                clone and reach the interactive gate without help. (Rithika has not verified
-                this herself; the stranger run is pending.)
-              - Hostile snippets rendered in a real terminal (audit #6).
+Not checked:  - Hostile snippets rendered in a real terminal (audit #6).
               - Held-out and no-answer behaviour after the audit fixes (not rerun; locked).
               - Any live model behaviour: ClaudePolicy was never run.
               - Instructions the scanner's rules do not match (P5; audit #5 variants).
@@ -208,9 +209,9 @@ Not claiming: that Scout is safe; that a brief is a verified answer (the Verifie
               4,009-passage mini corpus hold on a larger corpus; that a clean review means
               a sound packet.
 Cleared by:   gate decisions: Rithika (recorded approver "human"); success rule and the
-              Narrow decision: Rithika; the stranger run: Sreevarshan Sathiyamurthy (PENDING).
-Signed or withheld: WITHHELD, pending the stranger run and Rithika's review of the
-              submission materials.
+              Narrow decision: Rithika; the stranger run: Sreevarshan Sathiyamurthy (done 2026-12-20).
+Signed or withheld: WITHHELD, until Rithika's final check of the submission
+              materials (the stranger run and her document review are done).
 ```
 In Rithika's words: "I'm comfortable recording Narrow as my project decision. I'll sign off on the final packet after I review the stranger-run notes and check the submission materials."
 

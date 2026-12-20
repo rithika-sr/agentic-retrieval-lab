@@ -1,4 +1,4 @@
-Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: PENDING.
+Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed evidence; reviewed by Rithika: 2026-12-20.
 
 # Audit note: ARL Scout
 
@@ -74,4 +74,4 @@ For each gap: would a better prompt, a second run, a differently built reviewer 
 Repeating this review, or a better-prompted one, would not close the second list. Rithika, and for the stranger run Sreevarshan, can.
 
 ## 5. Sign-off
-The sign-off is in the [README](../../../README.md) under "Sign-off". Its status is **WITHHELD**, pending the stranger run and Rithika's review of the submission materials.
+The sign-off is in the [README](../../../README.md) under "Sign-off". Its status is **WITHHELD**, until Rithika's final check of the submission materials.
