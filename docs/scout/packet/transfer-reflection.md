@@ -46,4 +46,4 @@ Evidence:
 | Predictions | — | wrote every prediction before its run | a prediction written after the result teaches nothing |
 | Gate decisions | — | approved fx-q1, fx-q6 and the recovery | whoever approves answers for the brief |
 | Audit | `claude -p` reviewed the code; Claude Code verified each finding | judged each finding; chose what to fix and what to freeze | a reviewer's list does not say what to believe |
-| Decision and sign-off | drafted this packet from her notes | Narrow; sign-off withheld | whoever signs is the one asked |
+| Decision and sign-off | drafted this packet from her notes | Narrow; signed off on 2026-12-20 | whoever signs is the one asked |

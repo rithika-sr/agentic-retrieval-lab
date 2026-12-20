@@ -107,7 +107,7 @@
   "save_s": 1.4,
   "peak_rss_gb_final": 3.54
 }
-Saved index to /Users/rithika/agentic-retrieval-lab/data/processed/bm25_full
+Saved index to ~/agentic-retrieval-lab/data/processed/bm25_full
       329.34 real       317.94 user         5.83 sys
           3539288064  maximum resident set size
                    0  average shared memory size

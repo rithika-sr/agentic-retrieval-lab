@@ -36,7 +36,7 @@ _Session: 2026-10-05 to 2026-10-07. Numbers below are from console output of the
 - **Smoke test makes paid/large calls opt-in** (`--model`, `--api` flags), so the default run is free and offline.
 - **No Claude attribution in commits/PRs.** Rule added to CLAUDE.md rule 12; `.claude/settings.json` sets `attribution` to empty strings with `sessionUrl: false` (object form, because older Claude Code versions reject a bare boolean and then ignore the whole file). `.claude/settings.local.json` is gitignored.
 - **GitHub repo is public** (`rithika-sr/agentic-retrieval-lab`); it was private during M0–M1.
-- Commit author is `rithika-sr <torits0311@gmail.com>` (personal email, chosen to outlive the university address).
+- Commit author is `rithika-sr <my GitHub account email>` (personal email, chosen to outlive the university address).
 
 **Surprises and how we handled them**
 - **`uv_build` needs `src/arl/__init__.py` to exist before `uv sync`.** Created it first, then filled it in.

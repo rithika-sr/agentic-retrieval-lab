@@ -128,6 +128,7 @@ CI (`.github/workflows/ci.yml`, GitHub Actions, ubuntu-latest, Python 3.11, uv) 
 - An independent read-only review by `claude -p`, its 12 findings verified, Rithika's verdicts, the fixes, and a dev regression check after the fixes
 - Hardening (2026-12-18): CI, mypy, the `scout` CLI with its review queue, and run reports. After these changes, the v1 and v2 dev reruns had 0 differing per-query cells, and the controlled failure P1–P6 and PC held ([hardening regression check](evidence/scout/hardening/regression_check.txt))
 - Stranger run (2026-12-20): Sreevarshan Sathiyamurthy, on his own MacBook Pro, from a zip of the repo, following my step-by-step instructions that use the README's commands. He reached the gate twice and found one test that failed outside a git checkout, now fixed ([STRANGER-RUN.md](STRANGER-RUN.md)).
+- Demo recording (2026-12-20): arl-scout-demo.mp4, 4:53, SHA-256 e3369184e9ae5ab5c616076c08495b03cf7007eba631a3d4b1780a3a782c2bbe, at https://drive.google.com/file/d/14eTGGbCVULHOf0yYA1tKjUB2T6hUqz0d/view?usp=sharing (the MP4 is not in the repo). Edited from one continuous screen recording: pauses trimmed, played at 1.1x, captions, zoom and title cards added; no run was re-staged. Editing done with Claude (claude.ai chat).
 
 Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met the success rule. Held-out hits were 12/18 for each against hybrid top-3 at 14/18; no-answer abstention was 3/8 and 4/8 against the 0.75 threshold.
 
@@ -135,7 +136,6 @@ Results: see [evidence](docs/scout/packet/evidence.md). Neither v1 nor v2 met th
 - `ClaudePolicy`: Scout made zero Claude calls in every committed run.
 - The full 200k-subcorpus tier for Scout.
 - A held-out rerun after the audit fixes (locked; retrieval unchanged).
-- The demo recording.
 
 ## Known warnings
 - `uv sync` in a fresh clone (and `uv build`) prints, while building the local `arl` package: ``warning: `build_system.requires = ["uv-build>=0.12.23,<0.13"]` does not contain the current uv version 0.13.13``. The pin in `pyproject.toml` predates uv 0.13. The build and install still succeed, exit 0 ([fresh-clone check](evidence/scout/packet/2026-12-17_fresh_clone_check.txt)). With a newer uv, the version in the message will differ.
@@ -161,8 +161,8 @@ uv run python tools/check_links.py
 ```
 
 ## Submission
-- Canvas file: `SankarRajeswari_Rithika_INFO7375_FinalProject.zip` (not yet made)
-- GitHub folder in the course repository: `fall-2026/rithika-s/final-project/` (draft export, not yet committed)
+- Canvas file: `SankarRajeswari_Rithika_INFO7375_FinalProject.zip`
+- GitHub folder in the course repository: `fall-2026/rithika-s/final-project/`
 
 ## Sign-off — ARL Scout final packet
 ```text
@@ -200,7 +200,6 @@ Not checked:  - Hostile snippets rendered in a real terminal (audit #6).
               - Whether MS MARCO query strings remain anywhere outside the checks run: the
                 check covered queries of 15+ characters in tracked files, and git history
                 still holds the five replaced strings.
-              - The demo recording (not made).
 Not claiming: that Scout is safe; that a brief is a verified answer (the Verifier checks
               lexical support, and in v2 corroboration, not entailment); that v2 is better
               than v1; that Scout beats one-shot retrieval; that results on the pooled
@@ -208,8 +207,9 @@ Not claiming: that Scout is safe; that a brief is a verified answer (the Verifie
               a sound packet.
 Cleared by:   gate decisions: Rithika (recorded approver "human"); success rule and the
               Narrow decision: Rithika; the stranger run: Sreevarshan Sathiyamurthy (done 2026-12-20).
-Signed or withheld: WITHHELD, until Rithika's final check of the submission
-              materials (the stranger run and her document review are done).
+Signed or withheld: SIGNED by Rithika Sankar Rajeswari on 2026-12-20, scoped to the
+              Checked list above, after reviewing the stranger-run record and the
+              submission materials.
 ```
 In Rithika's words: "I'm comfortable recording Narrow as my project decision. I'll sign off on the final packet after I review the stranger-run notes and check the submission materials."
 

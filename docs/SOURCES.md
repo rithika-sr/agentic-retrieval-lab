@@ -55,6 +55,7 @@ _Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed 
 - **The independent reviewer:**
   - a separate `claude -p` process (Claude Code 2.1.332, read-only tools), 2026-12-17
   - its output is saved as received: `evidence/scout/audit/reviewer_output_2026-12-17.txt`
+- **The demo recording (arl-scout-demo.mp4, 2026-12-20):** Edited from one continuous screen recording: pauses trimmed, played at 1.1x, captions, zoom and title cards added; no run was re-staged. Editing done with Claude (claude.ai chat).
 - **Scout itself made zero Claude calls in every committed run.**
 
 ### Prior work reused (Rithika's own)

@@ -40,4 +40,4 @@ The last command reaches the interactive gate and waits for `approve`, `refuse` 
 Committed copies of three such folders are in `evidence/scout/human-gate/` and `evidence/scout/recovery/`.
 
 ## The demo recording
-**PENDING.** The course asks for a recording of five minutes or less, with its link, filename and SHA-256 (MP4 kept out of GitHub). It has not been made.
+Demo recording (2026-12-20): arl-scout-demo.mp4, 4:53, SHA-256 e3369184e9ae5ab5c616076c08495b03cf7007eba631a3d4b1780a3a782c2bbe, at https://drive.google.com/file/d/14eTGGbCVULHOf0yYA1tKjUB2T6hUqz0d/view?usp=sharing (the MP4 is not in the repo). Edited from one continuous screen recording: pauses trimmed, played at 1.1x, captions, zoom and title cards added; no run was re-staged. Editing done with Claude (claude.ai chat).

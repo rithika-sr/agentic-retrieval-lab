@@ -74,4 +74,4 @@ For each gap: would a better prompt, a second run, a differently built reviewer 
 Repeating this review, or a better-prompted one, would not close the second list. Rithika, and for the stranger run Sreevarshan, can.
 
 ## 5. Sign-off
-The sign-off is in the [README](../../../README.md) under "Sign-off". Its status is **WITHHELD**, until Rithika's final check of the submission materials.
+The sign-off is in the [README](../../../README.md) under "Sign-off". Its status is **SIGNED** by Rithika Sankar Rajeswari on 2026-12-20, scoped to the Checked list, after reviewing the stranger-run record and the submission materials.
