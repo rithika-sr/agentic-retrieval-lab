@@ -163,7 +163,7 @@
     {
       "doc": "docs/scout/packet/audit-note.md",
       "target": "../../../STRANGER-RUN.md",
-      "phrase": "**Status: PENDING.**"
+      "phrase": "**Status: DONE (2026-12-20).**"
     },
     {
       "doc": "docs/scout/packet/audit-note.md",
@@ -258,7 +258,7 @@
     {
       "doc": "docs/scout/packet/data-boundary.md",
       "target": "../../../STRANGER-RUN.md",
-      "phrase": "**Status: PENDING.**"
+      "phrase": "**Status: DONE (2026-12-20).**"
     },
     {
       "doc": "docs/scout/packet/data-boundary.md",
@@ -462,7 +462,7 @@
     {
       "doc": "docs/scout/packet/evidence.md",
       "target": "../../../STRANGER-RUN.md",
-      "phrase": "**Status: PENDING.**"
+      "phrase": "**Status: DONE (2026-12-20).**"
     },
     {
       "doc": "docs/scout/packet/evidence.md",
@@ -745,7 +745,7 @@
     {
       "doc": "README.md",
       "target": "STRANGER-RUN.md",
-      "phrase": "**Status: PENDING.**"
+      "phrase": "**Status: DONE (2026-12-20).**"
     },
     {
       "doc": "README.md",
@@ -871,6 +871,7 @@
     "8a5ee91": "Audit: my verdicts on the 12 findings",
     "70bc0bc": "Prediction for path containment, before the check",
     "f6474d3": "Audit fixes: brief.md-only writes",
-    "c2cfd89": "Audit: resolution of each finding"
+    "c2cfd89": "Audit: resolution of each finding",
+    "cbbcec8": "FRICTIONAL: correct the review-queue entry"
   }
 }

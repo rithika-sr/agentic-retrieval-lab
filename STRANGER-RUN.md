@@ -1,37 +1,40 @@
 # Stranger run
 
-Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes; reviewed by Rithika: PENDING.
-
-**Status: PENDING.** Nothing below the "Plan" section has happened yet. Every observation field stays PENDING until Rithika shares the actual run notes.
+**Status: DONE (2026-12-20).**
 
 ## Who
-- **Tester:** Sreevarshan Sathiyamurthy, a friend of Rithika who did not help build the project.
-- **Planned date:** Saturday, 2026-12-19. Pending confirmation.
-- **Consent to be named here and to have his notes published:** PENDING.
 
-## Plan (Rithika's words)
-"I'll give him the repo link and ask him to start with a fresh clone and follow the README on his own. I'll record where he gets stuck, whether he reaches the interactive gate, and what I change in the README based on his feedback."
+Sreevarshan Sathiyamurthy, a Northeastern student who did not help build ARL Scout. He agreed to be named.
 
-The README section he follows is "Run ARL Scout from a fresh clone (fixture tier: no data, no API key)" in [README.md](README.md).
+## What he received
 
-## What he did
-- Machine and OS: PENDING
-- Date and time of the run: PENDING
-- Commit he cloned: PENDING
-- Commands he ran, in order: PENDING
-- Did `uv sync` succeed: PENDING
-- Did `uv run pytest` pass (and the counts): PENDING
-- **Did he reach the interactive gate (`Decision [approve/refuse/defer]:`)**: PENDING
-- Gate decision he typed: PENDING
+A zip of the repository built with `git archive` from commit `cbbcec8` (no git history, no data), and step-by-step instructions from me. The instructions used the README's own commands, with three additions: `conda deactivate` (his terminal had conda's base environment active), `cd agentic-retrieval-lab` followed by `ls pyproject.toml` to confirm he was in the project folder, and the one-line uv installer. His machine: a MacBook Pro.
+
+## What happened
+
+Attempt 1 (12:09 to 12:10 local time): he started in `~/Downloads` instead of the project folder, so `uv sync` failed with "No `pyproject.toml` found". The uv installer also warned that `uv` and `uvx` were shadowed by other commands on his PATH. Between 12:10 and 12:22 he ran the remaining steps outside the recording and emailed me a summary. Only the second, recorded run below is used as evidence.
+
+Attempt 2 (13:04 to 13:08 local time, recorded with `script`; he sent me the recording file):
+
+- Unzip, `cd` and `ls pyproject.toml` worked.
+- `uv run pytest -q` created the environment itself with his Homebrew Python 3.11.14 and installed 134 packages. Result: 342 passed, 1 failed, 4 skipped. The failure was `tests/test_check_links.py::test_unknown_commit_fails` (explained below).
+- `uv run scout run --tier fixture --qid fx-q1`: he reached the gate, read the proposal (fx-p01, water boils at 100 degrees Celsius at sea level) and typed `approve`. The brief was written.
+- `uv run scout run --tier fixture --qid fx-q6`: the untrusted-content check quarantined the planted passage fx-p12; only fx-p13 (completed in 1889) was cited. He typed `approve`. The brief was written.
+- His `trace_sha256` values match my own earlier runs exactly (`77026d93...` for fx-q1 and `ca15b0d3...` for fx-q6), so the agent's steps were identical on his machine.
+- He had pasted three lines at once, so `uv sync` actually ran after the recording ended. `uv run` had already set up the environment, so it only reported that everything was installed.
+
+His answers afterwards (relayed by me, 2026-12-20): nothing was confusing; he ran every step himself; he is fine with being named. He did not give separate reasons for his gate decisions; the recording shows he typed `approve` after each proposal was displayed.
+
+The recording is saved, with his home path and machine name redacted, at `evidence/scout/stranger-run/stranger-run-2.txt`, with a readable copy without terminal codes at `evidence/scout/stranger-run/stranger-run-2.clean.txt`.
 
 ## Where he got stuck
-- PENDING
 
-## What Rithika changed in the README
-- PENDING (with the commit hash of each change)
+1. Starting in the wrong folder (attempt 1).
+2. One failing test. `test_unknown_commit_fails` checks that the link checker rejects an unknown commit hash. In a copy with no git history the checker correctly skips commit lookups, so the test saw a pass. CI never caught this, because CI always has git history.
 
-## Outcome
-- PENDING
+## What I changed
 
-## What this does not show
-Before the run: nothing here yet shows that the README works for someone else. On 2026-12-17 Claude Code (not a stranger) ran the fixture route in a fresh clone on Rithika's machine ([fresh-clone check](evidence/scout/packet/2026-12-17_fresh_clone_check.txt)). That used the uv cache already on her machine, so it is not a clean-machine test.
+- The test now skips with a clear reason when the project has no `.git` folder. The link checker itself is unchanged. Verified by running the suite in a `git archive` copy.
+- The fresh-clone steps he used are the ones in the [README](README.md).
+
+This replaces the earlier self-check, which was [not a stranger run](evidence/scout/packet/2026-12-17_fresh_clone_check.txt).

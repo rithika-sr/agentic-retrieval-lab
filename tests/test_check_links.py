@@ -46,6 +46,11 @@ def test_unlisted_link_fails(tmp_path: Path) -> None:
 
 
 def test_unknown_commit_fails(tmp_path: Path) -> None:
+    if not (Path(__file__).resolve().parents[1] / ".git").exists():
+        import pytest
+
+        pytest.skip("needs git history (found by the stranger run, 2026-12-20)")
+
     def change(m):
         m["commits"]["abcdef0"] = "no such commit"
 
