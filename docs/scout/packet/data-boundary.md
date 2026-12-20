@@ -23,12 +23,12 @@ Labels: **public**, **synthetic**, **internal** (made by this project, not perso
 | Git history: author name and email on every commit | **personal** | Rithika's own | repo history (`git archive` exports leave it out) | yes (history) |
 | `.env` (API keys) | secret | Never committed (`.gitignore`). No committed Scout run read it: every Scout run used RulePolicy or CorroboratingPolicy, with zero Claude calls. | local only | no |
 | `data/cache/llm_cache.sqlite` (M1 rewrite cache, named in CLAUDE.md) | internal | Not present on this machine: `data/cache/` held only `scout_mini_embeddings/` on 2026-12-17 | none here | no |
-| Stranger-run notes (Sreevarshan Sathiyamurthy) | **personal** | Not yet collected. His name is in [STRANGER-RUN.md](../../../STRANGER-RUN.md) as the planned tester. | PENDING | template only |
+| Stranger-run notes (Sreevarshan Sathiyamurthy) | **personal** | Collected 2026-12-20: his terminal recording, with his home path and machine name removed, in `evidence/scout/stranger-run/`. His name is in [STRANGER-RUN.md](../../../STRANGER-RUN.md) as the planned tester. | PENDING | template only |
 
 ## People and consent
 - No person's private data is processed by Scout. The fixtures are synthetic; MS MARCO is a public research dataset used as published, and no attempt is made to identify anyone behind a query.
 - Rithika is the only person whose decisions are recorded (gate approvals, verdicts, predictions).
-- **PENDING:** Sreevarshan Sathiyamurthy's consent to be named in `STRANGER-RUN.md` and to have his notes published. It has not been recorded yet.
+- **Recorded 2026-12-20:** Sreevarshan Sathiyamurthy agreed to be named in `STRANGER-RUN.md` (relayed by Rithika). His recording is published with his home path and machine name removed.
 - How to contest a result: Scout writes only local briefs that Rithika approves; no result is published about any person. Anyone who disputes a committed number can rerun it from [evidence](evidence.md) and open an issue on the repository.
 
 ## Retention and deletion

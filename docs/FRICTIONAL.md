@@ -197,3 +197,17 @@ _Organized by Claude from Rithika's notes; content is Rithika's._
 ## 2026-12-18 — scout review with real history
 
 My first real use of scout review showed 380 pending entries, oldest first, because every evaluation and controlled-failure run had auto-deferred. My own run was buried among them. The tests had checked that the queue lists pending runs, but not what it is like to use with real history. Fixed by newest-first ordering, a default limit, and hiding script runs. I also suspected that my approved run would stay in the queue because its pending_proposal.json remained in the folder. It did not reproduce: the queue already used the last decision, so the suspicion was wrong and nothing needed fixing there.
+
+## 2026-12-20 — Stranger run and final edits
+
+Claude Code access was paused this morning, so I made the remaining edits myself in Terminal, with commands drafted in claude.ai chat.
+
+Sreevarshan's first attempt started in Downloads instead of the project folder, so `uv sync` could not find the project. His second, recorded attempt reached the gate twice. The untrusted-content check quarantined fx-p12 on his machine too, and his trace hashes matched mine exactly.
+
+His run found a real bug that CI never could: one link-checker test assumed a git checkout and failed in a zip. I made it skip when there is no `.git` folder and confirmed the suite passes in a `git archive` copy (342 passed, 5 skipped).
+
+Writing STRANGER-RUN.md, the link checker failed twice. First because a commit hash I mentioned was not in the manifest, then because the manifest text has to appear in that commit's actual message. Both were my mistakes in using my own tool, and the checker caught them.
+
+I also noticed that his first emailed summary did not match his first recording, so I asked him to rerun with the recording started inside the project folder. Only the recorded run is used as evidence.
+
+_Organized by Claude (claude.ai chat) from what happened in this session; content reviewed by Rithika._

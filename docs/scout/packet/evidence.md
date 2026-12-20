@@ -105,7 +105,7 @@ Records: [human-gate README](../../../evidence/scout/human-gate/README.md) and `
 
 On 2026-12-18 Rithika used `scout review` for the first time. Run `20261218T165730Z_fx-q2` (fixture tier, synthetic) was deferred, then approved through `scout review`, and brief.md was written. The run folder is copied in [evidence/scout/human-gate/review-queue/](../../../evidence/scout/human-gate/review-queue/20261218T165730Z_fx-q2/approvals.jsonl). That use showed the queue problems fixed the same day ([FRICTIONAL](../../FRICTIONAL.md), 2026-12-18). Her predictions are also human records, each committed before its run: [held-out](../../../evidence/scout/PREDICTION-heldout.md), [audit](../../../evidence/scout/audit/PREDICTIONS.md), [path containment](../../../evidence/scout/PREDICTION-path-containment.md) and the controlled failure ([pre-mortem](pre-mortem.md)).
 
-**Not yet observed:** a person unfamiliar with the repo following the README from a fresh clone ([STRANGER-RUN.md](../../../STRANGER-RUN.md), PENDING).
+**Observed 2026-12-20:** a person unfamiliar with the repo (Sreevarshan Sathiyamurthy) followed my step-by-step instructions, which use the README's commands, from a zip of the repo, and reached the gate twice on his own machine ([STRANGER-RUN.md](../../../STRANGER-RUN.md)). His recording is in `evidence/scout/stranger-run/`.
 
 ## 5. Claim-to-evidence graph
 | Claim | Evidence | Check that could disagree | Residual gap |
@@ -115,6 +115,6 @@ On 2026-12-18 Rithika used `scout review` for the first time. Run `20261218T1657
 | Scout did not meet its success rule | 2c success rule | thresholds fixed in contract section 14 at f74856e, before any held-out run | 18 + 8 queries; wide intervals |
 | v2 is not better than v1 on held-out hits | 2c: the same 12 queries | per-query csv | sample too small for one-query differences |
 | The audit fixes did not change retrieval | 2c regression check | per-query comparison of every cell | held-out not rerun (locked) |
-| The README works for a stranger | — | STRANGER-RUN.md | **unsupported until the stranger run** |
+| The README works for a stranger | — | STRANGER-RUN.md | supported by one stranger run (one person, one machine, 2026-12-20) |
 
 The [brief](brief.md)'s success criterion is the row "Scout did not meet its success rule".

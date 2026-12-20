@@ -86,3 +86,5 @@ _Drafted by Claude (Claude Code, 2026-12-17) from Rithika's notes and committed 
 | MS MARCO passage ranking, `msmarco-passage/dev/small`, mini tier only | — | MS MARCO data usage terms, non-commercial research use (see "Datasets" above) |
 
 The fixture data (`fixtures/scout/`) is synthetic and was written for this project.
+
+- 2026-12-20: Claude Code access was paused (Northeastern access had to be re-requested). The final edits (the stranger-run record, the test skip, and these document updates) were made by Rithika in Terminal, using commands drafted with Claude (claude.ai chat).

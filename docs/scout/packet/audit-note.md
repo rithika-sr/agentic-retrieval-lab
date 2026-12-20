@@ -68,7 +68,7 @@ For each gap: would a better prompt, a second run, a differently built reviewer 
 - **What Rithika actually checked at the gate.** `approvals.jsonl` records which fields were shown, not what she read or weighed. Only her account says that she approved fx-q6 without checking what fx-p12 contributed, and that she now checks each citation. A read-only reviewer sees the record of the display, not the attention.
 - **Who "human" was.** The approver field is the CLI default `"human"`. That the decisions were Rithika's rests on her statement, not on anything in the files.
 - **Whether the thresholds and the decision are right for her use.** The success rule's values (hybrid minus 0.05; abstention 0.75) and the choice of Narrow are her judgments about what Scout is for. A reviewer can check that the rule was applied, not whether it was the right rule.
-- **Whether the README survives a stranger.** That needs a person on another machine following it without help ([STRANGER-RUN.md](../../../STRANGER-RUN.md), PENDING).
+- **Whether the README survives a stranger.** That needs a person on another machine following it without help ([STRANGER-RUN.md](../../../STRANGER-RUN.md): done 2026-12-20; he reached the gate on his own machine and found one test that failed outside a git checkout).
 - **Consent.** Whether Sreevarshan Sathiyamurthy agrees to be named and to have his notes published can only come from him.
 
 Repeating this review, or a better-prompted one, would not close the second list. Rithika, and for the stranger run Sreevarshan, can.

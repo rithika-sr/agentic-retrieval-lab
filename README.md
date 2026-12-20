@@ -39,6 +39,8 @@ Python 3.11 (3.11.18 used), managed with [uv](https://docs.astral.sh/uv/) (0.13.
 Developed on macOS (Apple Silicon).
 
 ## Run ARL Scout from a fresh clone (fixture tier: no data, no API key)
+
+> **Before you start (learned from the stranger run, 2026-12-20):** if a conda environment is active (your prompt starts with `(base)`), run `conda deactivate` first. Make sure you are inside the project folder: `ls pyproject.toml` should print `pyproject.toml`. `uv sync` is optional, because `uv run` sets up the environment on first use. If the uv installer warns that `uv` is shadowed by other commands on your PATH, run `source $HOME/.local/bin/env` or open a new terminal.
 The fixture tier is 30 synthetic passages and 8 synthetic questions in `fixtures/scout/`. Its `dense_search` is a deterministic hashing stand-in, labelled `dense-standin`, so no model is downloaded. Scout makes no model calls.
 
 1. Install uv if you don't have it: https://docs.astral.sh/uv/getting-started/installation/
